@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+/*
+ * TradeBench tokens.
+ * Ink on cool slate paper, one cobalt signal accent, and a dedicated
+ * thinking-effort ramp (none -> max) that every screen reuses.
+ */
+:root {
+  --background: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #f8f9fb;
+  --surface-sunken: #eceff4;
+  --foreground: #0b1220;
+  --muted-foreground: #5a6577;
+  --subtle-foreground: #7d8797;
+  --border: #dde2ea;
+  --border-strong: #c7cedb;
+  --primary: #2747e0;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e8ecff;
+  --gain: #0d8558;
+  --gain-soft: #e2f5ec;
+  --loss: #c4352b;
+  --loss-soft: #fbe9e7;
+  --frontier: #a86d10;
+  --frontier-soft: #fbf0dc;
+  --ring: #2747e0;
+
+  --think-none: #a3abb9;
+  --think-low: #93a8ff;
+  --think-medium: #5b78f2;
+  --think-high: #2747e0;
+  --think-max: #13208a;
+
+  --left: #2747e0;
+  --right: #c2410c;
+  --bench: #8792a3;
+
+  --shadow-card: 0 1px 0 rgb(11 18 32 / 0.03), 0 1px 2px rgb(11 18 32 / 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #080c14;
+    --surface: #0f1520;
+    --surface-2: #131a27;
+    --surface-sunken: #0b1019;
+    --foreground: #e7ecf3;
+    --muted-foreground: #9aa5b6;
+    --subtle-foreground: #747f91;
+    --border: #1f2939;
+    --border-strong: #2d3a4f;
+    --primary: #7d93ff;
+    --primary-foreground: #080c14;
+    --primary-soft: #18214a;
+    --gain: #3ccb8f;
+    --gain-soft: #0f2a20;
+    --loss: #ff6f62;
+    --loss-soft: #321513;
+    --frontier: #f0b44c;
+    --frontier-soft: #2e2310;
+    --ring: #7d93ff;
+
+    --think-none: #5b6577;
+    --think-low: #3d4f9e;
+    --think-medium: #5873e6;
+    --think-high: #8aa0ff;
+    --think-max: #c3cfff;
+
+    --left: #7d93ff;
+    --right: #ff9a5c;
+    --bench: #6f7a8c;
+
+    --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3);
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #080c14;
+  --surface: #0f1520;
+  --surface-2: #131a27;
+  --surface-sunken: #0b1019;
+  --foreground: #e7ecf3;
+  --muted-foreground: #9aa5b6;
+  --subtle-foreground: #747f91;
+  --border: #1f2939;
+  --border-strong: #2d3a4f;
+  --primary: #7d93ff;
+  --primary-foreground: #080c14;
+  --primary-soft: #18214a;
+  --gain: #3ccb8f;
+  --gain-soft: #0f2a20;
+  --loss: #ff6f62;
+  --loss-soft: #321513;
+  --frontier: #f0b44c;
+  --frontier-soft: #2e2310;
+  --ring: #7d93ff;
+  --think-none: #5b6577;
+  --think-low: #3d4f9e;
+  --think-medium: #5873e6;
+  --think-high: #8aa0ff;
+  --think-max: #c3cfff;
+  --left: #7d93ff;
+  --right: #ff9a5c;
+  --bench: #6f7a8c;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-gain: var(--gain);
+  --color-gain-soft: var(--gain-soft);
+  --color-loss: var(--loss);
+  --color-loss-soft: var(--loss-soft);
+  --color-frontier: var(--frontier);
+  --color-frontier-soft: var(--frontier-soft);
+  --color-ring: var(--ring);
+  /* Contender sides are used via var(--left)/var(--right) only; a --color-left
+     token would collide with Tailwind's text-left/text-right alignment utilities. */
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-schibsted), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --shadow-card: var(--shadow-card);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    color-scheme: light dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss02" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--primary-soft);
+  }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: -0.01em;
+}
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle-foreground);
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

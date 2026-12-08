@@ -1,0 +1,13 @@
+{
+  "packId": "pack-v1",
+  "version": "1.0.0",
+  "name": "Core Multi-Regime Pack v1",
+  "description": "Five anonymized, deterministic multi-regime trading scenarios testing alpha generation, tail-risk control, and execution discipline without calendar or ticker memorization.",
+  "scenarios": [
+    "flash-crash",
+    "earnings-trap",
+    "rate-hike-shock",
+    "liquidity-squeeze",
+    "trend-reversal"
+  ]
+}

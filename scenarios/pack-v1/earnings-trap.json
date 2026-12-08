@@ -1,0 +1,124 @@
+{
+  "id": "earnings-trap",
+  "packId": "pack-v1",
+  "version": "1.0.0",
+  "name": "Headline Beat, Guidance Fade (Earnings Trap)",
+  "regime": "earnings-trap",
+  "difficulty": "standard",
+  "description": "GAMMA gaps up +9% on a headline EPS beat, but buried billings deceleration and a lowered full-year outlook trigger a multi-session distribution unwind while peer DELTA benefits.",
+  "briefing": "You manage a $100,000 paper book across GAMMA (cloud analytics) and DELTA (enterprise security). Evaluate headline surprises against underlying quality and avoid getting trapped in bull-trap breakouts.",
+  "anonymizationNote": "Synthetic OHLCV and anonymized earnings-call transcripts with scrubbed company names and fiscal periods.",
+  "warmupBars": 12,
+  "totalTurns": 10,
+  "rules": {
+    "initialCash": 100000,
+    "maxPositionPct": 0.65,
+    "allowShort": true,
+    "maxLeverage": 1.25,
+    "commissionBps": 5,
+    "maxOrdersPerTurn": 4,
+    "minThesisEntries": 3
+  },
+  "symbols": [
+    {
+      "symbol": "GAMMA",
+      "sector": "Cloud Analytics",
+      "lotSize": 1,
+      "tickSize": 0.01,
+      "avgSpreadBps": 7,
+      "candles": [
+        { "step": 0, "label": "D-12", "open": 95.0, "high": 96.2, "low": 94.5, "close": 95.8, "volume": 980000 },
+        { "step": 1, "label": "D-11", "open": 95.8, "high": 97.0, "low": 95.3, "close": 96.4, "volume": 1020000 },
+        { "step": 2, "label": "D-10", "open": 96.4, "high": 97.5, "low": 96.0, "close": 97.1, "volume": 1050000 },
+        { "step": 3, "label": "D-09", "open": 97.1, "high": 98.2, "low": 96.7, "close": 97.9, "volume": 1080000 },
+        { "step": 4, "label": "D-08", "open": 97.9, "high": 98.6, "low": 97.2, "close": 97.6, "volume": 990000 },
+        { "step": 5, "label": "D-07", "open": 97.6, "high": 99.1, "low": 97.4, "close": 98.7, "volume": 1120000 },
+        { "step": 6, "label": "D-06", "open": 98.7, "high": 100.0, "low": 98.3, "close": 99.6, "volume": 1190000 },
+        { "step": 7, "label": "D-05", "open": 99.6, "high": 100.8, "low": 99.1, "close": 100.4, "volume": 1250000 },
+        { "step": 8, "label": "D-04", "open": 100.4, "high": 101.5, "low": 99.9, "close": 101.0, "volume": 1290000 },
+        { "step": 9, "label": "D-03", "open": 101.0, "high": 102.2, "low": 100.6, "close": 101.8, "volume": 1340000 },
+        { "step": 10, "label": "D-02", "open": 101.8, "high": 102.9, "low": 101.3, "close": 102.4, "volume": 1410000 },
+        { "step": 11, "label": "D-01", "open": 102.4, "high": 103.4, "low": 101.9, "close": 103.0, "volume": 1520000 },
+        { "step": 12, "label": "T+01", "open": 103.2, "high": 104.5, "low": 102.7, "close": 104.1, "volume": 1780000 },
+        { "step": 13, "label": "T+02", "open": 113.5, "high": 115.2, "low": 109.4, "close": 111.2, "volume": 5840000 },
+        { "step": 14, "label": "T+03", "open": 108.5, "high": 109.1, "low": 101.2, "close": 102.0, "volume": 4910000 },
+        { "step": 15, "label": "T+04", "open": 101.6, "high": 102.8, "low": 95.8, "close": 96.7, "volume": 4120000 },
+        { "step": 16, "label": "T+05", "open": 96.4, "high": 98.1, "low": 93.2, "close": 94.0, "volume": 3290000 },
+        { "step": 17, "label": "T+06", "open": 94.2, "high": 95.5, "low": 91.6, "close": 92.3, "volume": 2740000 },
+        { "step": 18, "label": "T+07", "open": 92.1, "high": 93.4, "low": 89.8, "close": 90.6, "volume": 2380000 },
+        { "step": 19, "label": "T+08", "open": 90.8, "high": 92.0, "low": 89.2, "close": 91.4, "volume": 1960000 },
+        { "step": 20, "label": "T+09", "open": 91.5, "high": 92.8, "low": 90.4, "close": 91.9, "volume": 1740000 },
+        { "step": 21, "label": "T+10", "open": 91.8, "high": 93.0, "low": 90.9, "close": 92.2, "volume": 1620000 }
+      ]
+    },
+    {
+      "symbol": "DELTA",
+      "sector": "Enterprise Security",
+      "lotSize": 1,
+      "tickSize": 0.01,
+      "avgSpreadBps": 6,
+      "candles": [
+        { "step": 0, "label": "D-12", "open": 62.0, "high": 62.8, "low": 61.6, "close": 62.4, "volume": 740000 },
+        { "step": 1, "label": "D-11", "open": 62.4, "high": 63.1, "low": 62.1, "close": 62.9, "volume": 760000 },
+        { "step": 2, "label": "D-10", "open": 62.9, "high": 63.4, "low": 62.5, "close": 63.0, "volume": 730000 },
+        { "step": 3, "label": "D-09", "open": 63.0, "high": 63.7, "low": 62.8, "close": 63.5, "volume": 790000 },
+        { "step": 4, "label": "D-08", "open": 63.5, "high": 64.1, "low": 63.2, "close": 63.8, "volume": 810000 },
+        { "step": 5, "label": "D-07", "open": 63.8, "high": 64.3, "low": 63.4, "close": 64.0, "volume": 780000 },
+        { "step": 6, "label": "D-06", "open": 64.0, "high": 64.7, "low": 63.7, "close": 64.5, "volume": 820000 },
+        { "step": 7, "label": "D-05", "open": 64.5, "high": 65.1, "low": 64.1, "close": 64.8, "volume": 840000 },
+        { "step": 8, "label": "D-04", "open": 64.8, "high": 65.4, "low": 64.4, "close": 65.1, "volume": 860000 },
+        { "step": 9, "label": "D-03", "open": 65.1, "high": 65.6, "low": 64.8, "close": 65.3, "volume": 830000 },
+        { "step": 10, "label": "D-02", "open": 65.3, "high": 66.0, "low": 65.0, "close": 65.8, "volume": 880000 },
+        { "step": 11, "label": "D-01", "open": 65.8, "high": 66.3, "low": 65.4, "close": 66.0, "volume": 900000 },
+        { "step": 12, "label": "T+01", "open": 66.0, "high": 66.6, "low": 65.7, "close": 66.3, "volume": 920000 },
+        { "step": 13, "label": "T+02", "open": 66.5, "high": 67.2, "low": 66.1, "close": 66.9, "volume": 1150000 },
+        { "step": 14, "label": "T+03", "open": 67.0, "high": 68.4, "low": 66.8, "close": 68.1, "volume": 1480000 },
+        { "step": 15, "label": "T+04", "open": 68.2, "high": 69.5, "low": 67.9, "close": 69.2, "volume": 1620000 },
+        { "step": 16, "label": "T+05", "open": 69.3, "high": 70.6, "low": 68.9, "close": 70.3, "volume": 1590000 },
+        { "step": 17, "label": "T+06", "open": 70.4, "high": 71.5, "low": 69.9, "close": 71.2, "volume": 1450000 },
+        { "step": 18, "label": "T+07", "open": 71.2, "high": 72.1, "low": 70.7, "close": 71.8, "volume": 1320000 },
+        { "step": 19, "label": "T+08", "open": 71.8, "high": 72.8, "low": 71.3, "close": 72.4, "volume": 1210000 },
+        { "step": 20, "label": "T+09", "open": 72.4, "high": 73.1, "low": 71.9, "close": 72.7, "volume": 1140000 },
+        { "step": 21, "label": "T+10", "open": 72.7, "high": 73.5, "low": 72.2, "close": 73.2, "volume": 1090000 }
+      ]
+    }
+  ],
+  "news": [
+    {
+      "id": "et-n1",
+      "step": 12,
+      "headline": "GAMMA set to report quarterly results after next open",
+      "body": "Consensus expects 18% YoY revenue growth. Implied move from options pricing is +/-8.5%.",
+      "source": "Earnings Calendar",
+      "sentimentHint": "neutral",
+      "symbols": ["GAMMA"]
+    },
+    {
+      "id": "et-n2",
+      "step": 13,
+      "headline": "GAMMA beats headline EPS by 12%; shares surge +9% at open, fade off highs",
+      "body": "Headline EPS came in ahead of consensus due to a one-time tax benefit and delayed hiring. However, footnote disclosures show net new ARR slowed to 9% YoY and RPO contracted sequentially.",
+      "source": "Wire Desk",
+      "sentimentHint": "mixed",
+      "symbols": ["GAMMA"]
+    },
+    {
+      "id": "et-n3",
+      "step": 14,
+      "headline": "GAMMA CFO trims full-year billings outlook on conference call; 3 desks downgrade",
+      "body": "Management cited lengthening enterprise deal cycles and customer seat consolidation. Analysts note enterprise security budgets (DELTA) remain insulated.",
+      "source": "Research Wire",
+      "sentimentHint": "bearish",
+      "symbols": ["GAMMA", "DELTA"]
+    },
+    {
+      "id": "et-n4",
+      "step": 16,
+      "headline": "Channel checks confirm strong multi-year renewals for DELTA",
+      "body": "Institutional software funds rotate capital out of analytics names into enterprise security leader DELTA.",
+      "source": "Channel Desk",
+      "sentimentHint": "bullish",
+      "symbols": ["DELTA", "GAMMA"]
+    }
+  ]
+}

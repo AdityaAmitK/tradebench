@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-12-01",
+  "version": "1.1.0",
+  "updatedAt": "2026-12-08",
   "currency": "USD",
   "models": {
     "anthropic/claude-opus-4.5": {
@@ -48,6 +48,24 @@
       "reasoningPer1M": 4.0,
       "cachedInputPer1M": 0.08
     },
+    "claude-fable-5-1": {
+      "family": "Claude",
+      "provider": "claude-cli",
+      "displayName": "Claude Fable 5.1",
+      "inputPer1M": 3.0,
+      "outputPer1M": 15.0,
+      "reasoningPer1M": 15.0,
+      "cachedInputPer1M": 0.3
+    },
+    "claude-fable-5-2": {
+      "family": "Claude",
+      "provider": "claude-cli",
+      "displayName": "Claude Fable 5.2",
+      "inputPer1M": 3.5,
+      "outputPer1M": 17.5,
+      "reasoningPer1M": 17.5,
+      "cachedInputPer1M": 0.35
+    },
     "openai/o3": {
       "family": "OpenAI",
       "provider": "openai",
@@ -76,7 +94,7 @@
       "cachedInputPer1M": 0.1
     },
     "gpt-6.2-sol": {
-      "family": "OpenAI",
+      "family": "Codex",
       "provider": "codex-cli",
       "displayName": "GPT-6.2 Sol",
       "inputPer1M": 5.0,
@@ -84,14 +102,41 @@
       "reasoningPer1M": 20.0,
       "cachedInputPer1M": 1.25
     },
+    "gpt-6.2-astra": {
+      "family": "Codex",
+      "provider": "codex-cli",
+      "displayName": "GPT-6.2 Astra",
+      "inputPer1M": 8.0,
+      "outputPer1M": 32.0,
+      "reasoningPer1M": 32.0,
+      "cachedInputPer1M": 2.0
+    },
+    "gpt-6.1-sol": {
+      "family": "Codex",
+      "provider": "codex-cli",
+      "displayName": "GPT-6.1 Sol",
+      "inputPer1M": 4.0,
+      "outputPer1M": 16.0,
+      "reasoningPer1M": 16.0,
+      "cachedInputPer1M": 1.0
+    },
     "gpt-6.1-terra": {
-      "family": "OpenAI",
+      "family": "Codex",
       "provider": "codex-cli",
       "displayName": "GPT-6.1 Terra",
       "inputPer1M": 1.25,
       "outputPer1M": 5.0,
       "reasoningPer1M": 5.0,
       "cachedInputPer1M": 0.3
+    },
+    "gpt-6-luna": {
+      "family": "Codex",
+      "provider": "codex-cli",
+      "displayName": "GPT-6 Luna",
+      "inputPer1M": 2.5,
+      "outputPer1M": 10.0,
+      "reasoningPer1M": 10.0,
+      "cachedInputPer1M": 0.6
     },
     "google/gemini-2.5-pro": {
       "family": "Gemini",

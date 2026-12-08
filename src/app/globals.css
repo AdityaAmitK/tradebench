@@ -1,123 +1,146 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 /*
- * TradeBench tokens.
- * Ink on cool slate paper, one cobalt signal accent, and a dedicated
- * thinking-effort ramp (none -> max) that every screen reuses.
+ * TradeBench — research terminal tokens.
+ * Cool slate paper, ink type, one cobalt signal colour, and a dedicated
+ * thinking-effort ramp (none -> max) reused by every screen and chart.
+ * Values are hex so canvas charts (lightweight-charts) can read them directly.
  */
 :root {
-  --background: #f3f5f8;
-  --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --surface-sunken: #eceff4;
-  --foreground: #0b1220;
-  --muted-foreground: #5a6577;
-  --subtle-foreground: #7d8797;
-  --border: #dde2ea;
-  --border-strong: #c7cedb;
-  --primary: #2747e0;
+  --radius: 0.625rem;
+
+  --background: #f4f5f8;
+  --foreground: #0c111b;
+  --card: #ffffff;
+  --card-foreground: #0c111b;
+  --popover: #ffffff;
+  --popover-foreground: #0c111b;
+  --primary: #2a46d6;
   --primary-foreground: #ffffff;
-  --primary-soft: #e8ecff;
-  --gain: #0d8558;
-  --gain-soft: #e2f5ec;
+  --secondary: #eceef3;
+  --secondary-foreground: #18202e;
+  --muted: #eceef3;
+  --muted-foreground: #586172;
+  --accent: #eaeefc;
+  --accent-foreground: #1b2f9e;
+  --destructive: #c4352b;
+  --border: #e0e3ea;
+  --input: #d3d8e1;
+  --ring: #2a46d6;
+
+  --subtle-foreground: #626e80;
+  --surface-sunken: #eef0f4;
+  --primary-soft: #e8ecfd;
+  --gain: #0b7d54;
+  --gain-soft: #e0f3ea;
   --loss: #c4352b;
-  --loss-soft: #fbe9e7;
-  --frontier: #a86d10;
-  --frontier-soft: #fbf0dc;
-  --ring: #2747e0;
+  --loss-soft: #fbe8e6;
+  --frontier: #a1680b;
+  --frontier-soft: #fbefd9;
 
-  --think-none: #a3abb9;
-  --think-low: #93a8ff;
-  --think-medium: #5b78f2;
-  --think-high: #2747e0;
-  --think-max: #13208a;
+  --think-none: #a7aebb;
+  --think-low: #98abfb;
+  --think-medium: #5d79f0;
+  --think-high: #2a46d6;
+  --think-max: #121f85;
 
-  --left: #2747e0;
-  --right: #c2410c;
-  --bench: #8792a3;
+  --left: #2a46d6;
+  --right: #d0560f;
+  --bench: #8a94a5;
 
-  --shadow-card: 0 1px 0 rgb(11 18 32 / 0.03), 0 1px 2px rgb(11 18 32 / 0.04);
+  --chart-1: #2a46d6;
+  --chart-2: #d0560f;
+  --chart-3: #0f8a8c;
+  --chart-4: #7a4ee0;
+  --chart-5: #c0326e;
+
+  --grid: #e9ecf1;
+  --shadow-card: 0 1px 2px rgb(12 17 27 / 0.04), 0 1px 1px rgb(12 17 27 / 0.03);
+  --shadow-raised: 0 8px 24px -12px rgb(12 17 27 / 0.18), 0 1px 2px rgb(12 17 27 / 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --background: #080c14;
-    --surface: #0f1520;
-    --surface-2: #131a27;
-    --surface-sunken: #0b1019;
-    --foreground: #e7ecf3;
-    --muted-foreground: #9aa5b6;
-    --subtle-foreground: #747f91;
-    --border: #1f2939;
-    --border-strong: #2d3a4f;
-    --primary: #7d93ff;
-    --primary-foreground: #080c14;
-    --primary-soft: #18214a;
-    --gain: #3ccb8f;
-    --gain-soft: #0f2a20;
-    --loss: #ff6f62;
-    --loss-soft: #321513;
-    --frontier: #f0b44c;
-    --frontier-soft: #2e2310;
-    --ring: #7d93ff;
+.dark {
+  --background: #090c12;
+  --foreground: #e6eaf2;
+  --card: #0f141d;
+  --card-foreground: #e6eaf2;
+  --popover: #121823;
+  --popover-foreground: #e6eaf2;
+  --primary: #8299ff;
+  --primary-foreground: #090c12;
+  --secondary: #171d29;
+  --secondary-foreground: #e6eaf2;
+  --muted: #161c27;
+  --muted-foreground: #98a2b4;
+  --accent: #1a2240;
+  --accent-foreground: #c6d0ff;
+  --destructive: #ff7065;
+  --border: #1d2431;
+  --input: #2a3344;
+  --ring: #8299ff;
 
-    --think-none: #5b6577;
-    --think-low: #3d4f9e;
-    --think-medium: #5873e6;
-    --think-high: #8aa0ff;
-    --think-max: #c3cfff;
-
-    --left: #7d93ff;
-    --right: #ff9a5c;
-    --bench: #6f7a8c;
-
-    --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3);
-  }
-}
-
-:root[data-theme="dark"] {
-  --background: #080c14;
-  --surface: #0f1520;
-  --surface-2: #131a27;
-  --surface-sunken: #0b1019;
-  --foreground: #e7ecf3;
-  --muted-foreground: #9aa5b6;
-  --subtle-foreground: #747f91;
-  --border: #1f2939;
-  --border-strong: #2d3a4f;
-  --primary: #7d93ff;
-  --primary-foreground: #080c14;
-  --primary-soft: #18214a;
-  --gain: #3ccb8f;
-  --gain-soft: #0f2a20;
-  --loss: #ff6f62;
+  --subtle-foreground: #8994a7;
+  --surface-sunken: #0b0f17;
+  --primary-soft: #18204a;
+  --gain: #3cc98d;
+  --gain-soft: #0e2a1f;
+  --loss: #ff7065;
   --loss-soft: #321513;
-  --frontier: #f0b44c;
-  --frontier-soft: #2e2310;
-  --ring: #7d93ff;
-  --think-none: #5b6577;
-  --think-low: #3d4f9e;
-  --think-medium: #5873e6;
+  --frontier: #f0b34a;
+  --frontier-soft: #2d2310;
+
+  --think-none: #566173;
+  --think-low: #3b4ea0;
+  --think-medium: #5a75e8;
   --think-high: #8aa0ff;
-  --think-max: #c3cfff;
-  --left: #7d93ff;
-  --right: #ff9a5c;
-  --bench: #6f7a8c;
-  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3);
+  --think-max: #c8d2ff;
+
+  --left: #8299ff;
+  --right: #ff9a5a;
+  --bench: #6c7789;
+
+  --chart-1: #8299ff;
+  --chart-2: #ff9a5a;
+  --chart-3: #3cc2c4;
+  --chart-4: #a98bff;
+  --chart-5: #ff6fa6;
+
+  --grid: #161c27;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.35);
+  --shadow-raised: 0 12px 32px -12px rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 255 255 / 0.03) inset;
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-surface-sunken: var(--surface-sunken);
   --color-foreground: var(--foreground);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-subtle-foreground: var(--subtle-foreground);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-surface-sunken: var(--surface-sunken);
   --color-primary-soft: var(--primary-soft);
   --color-gain: var(--gain);
   --color-gain-soft: var(--gain-soft);
@@ -125,68 +148,71 @@
   --color-loss-soft: var(--loss-soft);
   --color-frontier: var(--frontier);
   --color-frontier-soft: var(--frontier-soft);
-  --color-ring: var(--ring);
   /* Contender sides are used via var(--left)/var(--right) only; a --color-left
-     token would collide with Tailwind's text-left/text-right alignment utilities. */
+     token would collide with Tailwind's text-left/text-right utilities. */
 
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-schibsted), var(--font-plex-sans), ui-sans-serif, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
   * {
-    border-color: var(--border);
+    @apply border-border outline-ring/50;
   }
   html {
-    color-scheme: light dark;
     -webkit-text-size-adjust: 100%;
-  }
-  :root[data-theme="light"] {
-    color-scheme: light;
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
+    scrollbar-gutter: stable;
   }
   body {
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    font-feature-settings: "ss02" 1;
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01" 1, "cv11" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-  :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-    border-radius: 4px;
   }
   ::selection {
     background: var(--primary-soft);
   }
 }
 
+/* Tabular numerals for every figure on screen. */
 @utility num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
-  font-feature-settings: "tnum" 1, "zero" 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
+/* Instrument label: small mono caps used for section and column labels. */
 @utility eyebrow {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   line-height: 1rem;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--subtle-foreground);
 }
 
 @utility scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: var(--input) transparent;
+}
+
+/* Faint dotted grid behind the page header: the chart-paper motif. */
+@utility chart-paper {
+  background-image: radial-gradient(var(--input) 0.75px, transparent 0.75px);
+  background-size: 14px 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

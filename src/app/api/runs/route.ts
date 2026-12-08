@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isCliRunnerAllowed, isPublicReadOnly } from "@/lib/runtime-mode";
 import { listJobs, startMatrixJob } from "@/runners/orchestrator";
 import { queryRuns } from "@/storage/db";
 import type { RunnerKind, ThinkingLevel } from "@/engine/types";
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
       | undefined;
 
     const runs = queryRuns({ scenarioId, runner, thinkingLevel });
-    const jobs = listJobs().slice(0, 15);
+    const jobs = isPublicReadOnly() ? [] : listJobs().slice(0, 15);
     return NextResponse.json({ runs, jobs });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -42,9 +43,28 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (isPublicReadOnly()) {
+    return NextResponse.json(
+      { error: "Run launching is disabled in public read-only mode." },
+      { status: 403 }
+    );
+  }
   try {
     const body = await request.json();
     const parsed = LaunchMatrixSchema.parse(body);
+
+    if (
+      parsed.models.some((m) => m.runner === "t3-cli") &&
+      !isCliRunnerAllowed()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Local CLI runner is disabled. Set TRADEBENCH_ALLOW_CLI_RUNNER=true in a private local environment to enable it.",
+        },
+        { status: 403 }
+      );
+    }
 
     const job = startMatrixJob({
       scenarioIds: parsed.scenarioIds,

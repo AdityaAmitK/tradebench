@@ -13,7 +13,11 @@ import {
   fmtScore,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Badge, Skeleton } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RunnerBadge, SignedValue, ThinkingPill } from "@/components/bench/tokens";
 
 export function TurnInspector({
@@ -32,9 +36,9 @@ export function TurnInspector({
   const accent = side === "left" ? "var(--left)" : "var(--right)";
 
   return (
-    <section
+    <Card role="region"
       aria-label={`${side === "left" ? "Left" : "Right"} contender turn details`}
-      className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]"
+      className="min-w-0 gap-0 py-0"
     >
       <div className="h-[3px]" style={{ background: accent }} aria-hidden />
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
@@ -44,7 +48,7 @@ export function TurnInspector({
               <p className="eyebrow" style={{ color: accent }}>
                 {side === "left" ? "Left contender" : "Right contender"}
               </p>
-              <p className="mt-0.5 truncate font-display text-[16px] font-semibold tracking-tight">
+              <p className="mt-0.5 truncate font-heading text-[16px] font-semibold tracking-tight">
                 {artifact.modelDisplayName}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -55,10 +59,10 @@ export function TurnInspector({
             <dl className="grid grid-cols-2 gap-x-5 gap-y-0.5 text-right">
               <dt className="eyebrow">Composite</dt>
               <dt className="eyebrow">Final return</dt>
-              <dd className="num font-display text-[20px] font-semibold">
+              <dd className="num font-heading text-[20px] font-semibold">
                 {fmtScore(artifact.scores.composite)}
               </dd>
-              <dd className="font-display text-[20px] font-semibold">
+              <dd className="font-heading text-[20px] font-semibold">
                 <SignedValue value={artifact.scores.tradingAlpha.totalReturnPct}>
                   {fmtPct(artifact.scores.tradingAlpha.totalReturnPct)}
                 </SignedValue>
@@ -75,12 +79,14 @@ export function TurnInspector({
 
       {error ? (
         <p className="px-4 py-6 text-[13px] text-loss">{error}</p>
-      ) : loading || !artifact ? (
+      ) : loading ? (
         <div className="flex flex-col gap-2 p-4">
           {Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-12 w-full" />
           ))}
         </div>
+      ) : !artifact ? (
+        <p className="px-4 py-6 text-sm text-muted-foreground">No contender selected.</p>
       ) : !turn ? (
         <p className="px-4 py-6 text-[13px] text-muted-foreground">This run has no record for the selected turn.</p>
       ) : (
@@ -107,30 +113,30 @@ export function TurnInspector({
             </dl>
             {turn.portfolio.positions.length > 0 ? (
               <div className="scrollbar-thin mt-3 overflow-x-auto">
-                <table className="w-full min-w-[360px] text-[12px]">
-                  <thead>
-                    <tr className="text-left text-subtle-foreground">
-                      <th scope="col" className="pb-1 font-medium">Symbol</th>
-                      <th scope="col" className="pb-1 text-right font-medium">Qty</th>
-                      <th scope="col" className="pb-1 text-right font-medium">Avg</th>
-                      <th scope="col" className="pb-1 text-right font-medium">Mark</th>
-                      <th scope="col" className="pb-1 text-right font-medium">Unreal.</th>
-                    </tr>
-                  </thead>
-                  <tbody className="num">
+                <Table className="w-full min-w-[360px] text-[12px]">
+                  <TableHeader>
+                    <TableRow className="text-left text-subtle-foreground">
+                      <TableHead scope="col" className="pb-1 font-medium">Symbol</TableHead>
+                      <TableHead scope="col" className="pb-1 text-right font-medium">Qty</TableHead>
+                      <TableHead scope="col" className="pb-1 text-right font-medium">Avg</TableHead>
+                      <TableHead scope="col" className="pb-1 text-right font-medium">Mark</TableHead>
+                      <TableHead scope="col" className="pb-1 text-right font-medium">Unreal.</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="num">
                     {turn.portfolio.positions.map((p) => (
-                      <tr key={p.symbol} className="border-t border-border/60">
-                        <td className="py-1 font-sans font-medium">{p.symbol}</td>
-                        <td className="py-1 text-right">{fmtInt(p.quantity)}</td>
-                        <td className="py-1 text-right">{fmtPrice(p.avgEntryPrice)}</td>
-                        <td className="py-1 text-right">{fmtPrice(p.marketPrice)}</td>
-                        <td className="py-1 text-right">
+                      <TableRow key={p.symbol} className="border-t border-border/60">
+                        <TableCell className="py-1 font-sans font-medium">{p.symbol}</TableCell>
+                        <TableCell className="py-1 text-right">{fmtInt(p.quantity)}</TableCell>
+                        <TableCell className="py-1 text-right">{fmtPrice(p.avgEntryPrice)}</TableCell>
+                        <TableCell className="py-1 text-right">{fmtPrice(p.marketPrice)}</TableCell>
+                        <TableCell className="py-1 text-right">
                           <SignedValue value={p.unrealizedPnlPct}>{fmtPct(p.unrealizedPnlPct)}</SignedValue>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             ) : (
               <p className="mt-3 text-[12px] text-subtle-foreground">Flat — no open positions.</p>
@@ -144,7 +150,7 @@ export function TurnInspector({
               <ul className="flex flex-col gap-1">
                 {turn.fills.map((f) => (
                   <li key={f.id} className="num flex flex-wrap items-center gap-x-2 text-[12.5px]">
-                    <Badge tone={f.side === "buy" ? "gain" : "loss"} className="uppercase">
+                    <Badge variant={f.side === "buy" ? "gain" : "loss"} className="uppercase">
                       {f.side}
                     </Badge>
                     <span className="font-sans font-medium">{f.symbol}</span>
@@ -171,11 +177,11 @@ export function TurnInspector({
               <ul className="flex flex-col gap-1">
                 {turn.toolCalls.map((tc) => (
                   <li key={tc.id}>
-                    <details className="group rounded-md border border-border bg-surface-2 open:bg-surface">
-                      <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-1.5 text-[12.5px] [&::-webkit-details-marker]:hidden">
+                    <Collapsible className="group rounded-md border border-border bg-muted data-[state=open]:bg-card">
+                      <CollapsibleTrigger className="flex min-h-10 w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px]">
                         <ChevronRight
                           aria-hidden
-                          className="size-3.5 shrink-0 text-subtle-foreground transition-transform group-open:rotate-90"
+                          className="size-3.5 shrink-0 text-subtle-foreground transition-transform group-data-[state=open]:rotate-90"
                         />
                         {tc.valid ? (
                           <CheckCircle2 aria-label="Valid" className="size-3.5 shrink-0 text-gain" />
@@ -186,13 +192,13 @@ export function TurnInspector({
                         <span className="num ml-auto shrink-0 text-[11px] text-subtle-foreground">
                           {fmtMs(tc.durationMs)}
                         </span>
-                      </summary>
-                      <div className="flex flex-col gap-2 border-t border-border px-2.5 py-2">
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="flex flex-col gap-2 border-t border-border px-2.5 py-2">
                         {tc.error ? <p className="text-[12px] text-loss">{tc.error}</p> : null}
                         <JsonBlock label="Arguments" value={tc.args} />
                         <JsonBlock label="Result" value={tc.result} />
-                      </div>
-                    </details>
+                      </CollapsibleContent>
+                    </Collapsible>
                   </li>
                 ))}
               </ul>
@@ -204,7 +210,7 @@ export function TurnInspector({
               {turn.reasoningSummary || <span className="text-subtle-foreground">No summary recorded.</span>}
             </p>
             {turn.assistantMessage ? (
-              <p className="mt-2 border-l-2 border-border-strong pl-3 text-[12.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-2 border-l-2 border-input pl-3 text-[12.5px] leading-relaxed text-muted-foreground">
                 {turn.assistantMessage}
               </p>
             ) : null}
@@ -216,16 +222,16 @@ export function TurnInspector({
             ) : (
               <ul className="flex flex-col gap-2">
                 {turn.thesisLogged.map((t, i) => (
-                  <li key={i} className="rounded-md bg-surface-2 px-3 py-2">
+                  <li key={i} className="rounded-md bg-muted px-3 py-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {t.symbol ? <span className="text-[12px] font-semibold">{t.symbol}</span> : null}
                       <Badge
-                        tone={t.stance === "bullish" ? "gain" : t.stance === "bearish" ? "loss" : "neutral"}
+                        variant={t.stance === "bullish" ? "gain" : t.stance === "bearish" ? "loss" : "muted"}
                         className="capitalize"
                       >
                         {t.stance}
                       </Badge>
-                      <Badge tone="outline" className="capitalize">
+                      <Badge variant="outline" className="capitalize">
                         {t.conviction} conviction
                       </Badge>
                     </div>
@@ -267,7 +273,7 @@ export function TurnInspector({
           </Section>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchOpenRouterCatalog, loadPricingTable } from "@/engine/pricing";
+import { isPublicReadOnly } from "@/lib/runtime-mode";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  if (isPublicReadOnly()) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   try {
     const pricing = loadPricingTable();
     const includeLive = request.nextUrl.searchParams.get("live") === "1";
@@ -24,26 +28,71 @@ export async function GET(request: NextRequest) {
         family: "Claude",
         runner: "t3-cli" as const,
         cliHarness: "claude" as const,
-        supportedThinking: ["none", "low", "medium", "high"],
+        supportedThinking: ["none", "low", "medium", "high", "max"],
         pricing: pricing.models["claude-haiku-5-5"] ?? pricing.default,
+      },
+      {
+        id: "claude-fable-5-1",
+        displayName: "Claude Fable 5.1",
+        family: "Claude",
+        runner: "t3-cli" as const,
+        cliHarness: "claude" as const,
+        supportedThinking: ["none", "low", "medium", "high", "max"],
+        pricing: pricing.models["claude-fable-5-1"] ?? pricing.default,
+      },
+      {
+        id: "claude-fable-5-2",
+        displayName: "Claude Fable 5.2",
+        family: "Claude",
+        runner: "t3-cli" as const,
+        cliHarness: "claude" as const,
+        supportedThinking: ["none", "low", "medium", "high", "max"],
+        pricing: pricing.models["claude-fable-5-2"] ?? pricing.default,
       },
       {
         id: "gpt-6.2-sol",
         displayName: "GPT-6.2 Sol",
-        family: "OpenAI",
+        family: "Codex",
         runner: "t3-cli" as const,
         cliHarness: "codex" as const,
         supportedThinking: ["low", "medium", "high", "max"],
         pricing: pricing.models["gpt-6.2-sol"] ?? pricing.default,
       },
       {
-        id: "gpt-6.1-terra",
-        displayName: "GPT-6.1 Terra",
-        family: "OpenAI",
+        id: "gpt-6.2-astra",
+        displayName: "GPT-6.2 Astra",
+        family: "Codex",
         runner: "t3-cli" as const,
         cliHarness: "codex" as const,
-        supportedThinking: ["low", "medium", "high"],
+        supportedThinking: ["low", "medium", "high", "max"],
+        pricing: pricing.models["gpt-6.2-astra"] ?? pricing.default,
+      },
+      {
+        id: "gpt-6.1-sol",
+        displayName: "GPT-6.1 Sol",
+        family: "Codex",
+        runner: "t3-cli" as const,
+        cliHarness: "codex" as const,
+        supportedThinking: ["low", "medium", "high", "max"],
+        pricing: pricing.models["gpt-6.1-sol"] ?? pricing.default,
+      },
+      {
+        id: "gpt-6.1-terra",
+        displayName: "GPT-6.1 Terra",
+        family: "Codex",
+        runner: "t3-cli" as const,
+        cliHarness: "codex" as const,
+        supportedThinking: ["low", "medium", "high", "max"],
         pricing: pricing.models["gpt-6.1-terra"] ?? pricing.default,
+      },
+      {
+        id: "gpt-6-luna",
+        displayName: "GPT-6 Luna",
+        family: "Codex",
+        runner: "t3-cli" as const,
+        cliHarness: "codex" as const,
+        supportedThinking: ["low", "medium", "high", "max"],
+        pricing: pricing.models["gpt-6-luna"] ?? pricing.default,
       },
       {
         id: "gemini-4-neon",
@@ -51,7 +100,7 @@ export async function GET(request: NextRequest) {
         family: "Gemini",
         runner: "t3-cli" as const,
         cliHarness: "gemini" as const,
-        supportedThinking: ["low", "medium", "high"],
+        supportedThinking: ["low", "medium", "high", "max"],
         pricing: pricing.models["gemini-4-neon"] ?? pricing.default,
       },
     ];

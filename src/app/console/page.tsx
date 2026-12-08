@@ -26,18 +26,19 @@ import {
 import { fmtCost, fmtEquity, fmtInt, fmtMs, fmtPct, fmtScore, fmtSec, fmtTime } from "@/lib/format";
 import { useJson } from "@/lib/use-json";
 import { cn } from "@/lib/utils";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Chip,
-  EmptyState,
-  PageHeader,
-  Skeleton,
-} from "@/components/ui/primitives";
-import { SignedValue, ThinkingLadder, ThinkingPill } from "@/components/bench/tokens";
+import { BenchAlert, SectionHeading } from "@/components/bench/section";
+import { PageHeader } from "@/components/bench/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { EmptyBlock, SignedValue, ThinkingLadder, ThinkingPill } from "@/components/bench/tokens";
 
 type LaunchRunner = "openrouter" | "t3-cli";
 
@@ -59,13 +60,33 @@ interface LiveEpisode {
 }
 
 const STATUS_TONE = {
-  queued: "neutral",
-  running: "primary",
+  queued: "muted",
+  running: "info",
   completed: "gain",
   failed: "loss",
 } as const;
 
 export default function ConsolePage() {
+  if (process.env.NEXT_PUBLIC_TRADEBENCH_PUBLIC_MODE === "true") {
+    return (
+      <>
+        <PageHeader eyebrow="Public showcase" title="Run console"
+          description="This deployment provides read-only access to completed benchmarks." />
+        <Card>
+          <EmptyBlock
+            icon={Rocket}
+            title="Live runs are available on self-hosted instances"
+            description="Browse benchmark scores, cost and runtime comparisons, and episode replays."
+            action={<Button asChild><Link href="/">Back to leaderboard <ArrowUpRight data-icon="inline-end" /></Link></Button>}
+          />
+        </Card>
+      </>
+    );
+  }
+  return <ConsoleWorkspace />;
+}
+
+function ConsoleWorkspace() {
   const modelsQ = useJson<ModelsResponse>("/api/models");
   const scenQ = useJson<ScenariosResponse>("/api/scenarios");
   const runsQ = useJson<RunsResponse>("/api/runs");
@@ -108,13 +129,6 @@ export default function ConsolePage() {
     setSelected((prev) => [...prev, { model: id, displayName: id, runner: "openrouter", custom: true }]);
     setCustomId("");
   };
-
-  const toggleLevel = (l: ThinkingLevel) =>
-    setLevels((prev) =>
-      prev.includes(l)
-        ? prev.filter((x) => x !== l)
-        : THINKING_LEVELS.filter((x) => x === l || prev.includes(x))
-    );
 
   const toggleScenario = (id: string) =>
     setScenarioIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -294,35 +308,16 @@ export default function ConsolePage() {
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* ---------------------------------------------------- Builder */}
         <Card>
-          <CardHeader title="Matrix builder" description="Runner, models, effort levels and scenarios." />
-          <div className="flex flex-col gap-6 px-4 py-4 sm:px-5">
+          <SectionHeading title="Matrix builder" description="Runner, models, effort levels and scenarios." />
+          <CardContent><FieldGroup>
             <fieldset className="flex flex-col gap-2">
               <legend className="eyebrow mb-2">Runner</legend>
-              <div role="radiogroup" aria-label="Runner" className="grid grid-cols-2 gap-1 rounded-lg bg-surface-sunken p-1">
-                {(
-                  [
-                    ["openrouter", "OpenRouter BYOK", KeyRound],
-                    ["t3-cli", "T3 / CLI", Wrench],
-                  ] as const
-                ).map(([value, text, Icon]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={runner === value}
-                    onClick={() => setRunner(value)}
-                    className={cn(
-                      "flex h-9 items-center justify-center gap-2 rounded-md text-[13px] font-medium transition-colors",
-                      runner === value
-                        ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Icon aria-hidden className="size-4" />
-                    {text}
-                  </button>
-                ))}
-              </div>
+              <ToggleGroup type="single" value={runner} variant="outline" aria-label="Runner"
+                onValueChange={(value) => { if (value) setRunner(value as LaunchRunner); }}
+                className="w-full">
+                <ToggleGroupItem value="openrouter" className="min-h-10 flex-1"><KeyRound /> OpenRouter</ToggleGroupItem>
+                <ToggleGroupItem value="t3-cli" className="min-h-10 flex-1"><Wrench /> T3 / CLI</ToggleGroupItem>
+              </ToggleGroup>
             </fieldset>
 
             <fieldset className="flex flex-col gap-2">
@@ -335,18 +330,18 @@ export default function ConsolePage() {
               {modelsQ.loading && !modelsQ.data ? (
                 <Skeleton className="h-20 w-full" />
               ) : modelsQ.error ? (
-                <Alert title="Couldn't load model presets">{modelsQ.error}</Alert>
+                <BenchAlert title="Couldn't load model presets">{modelsQ.error}</BenchAlert>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {presets.map((p) => {
                     const active = runnerModels.some((m) => m.model === p.id);
                     return (
-                      <Chip key={p.id} active={active} onClick={() => toggleModel(p)} title={p.id}>
+                      <Button key={p.id} size="sm" variant={active ? "secondary" : "outline"} aria-pressed={active} onClick={() => toggleModel(p)} title={p.id}>
                         {p.displayName}
                         <span className={cn("text-[11px]", active ? "text-primary/70" : "text-subtle-foreground")}>
                           {p.family}
                         </span>
-                      </Chip>
+                      </Button>
                     );
                   })}
                   {runnerModels
@@ -380,14 +375,14 @@ export default function ConsolePage() {
                   <label htmlFor="custom-model" className="sr-only">
                     Custom OpenRouter model ID
                   </label>
-                  <input
+                  <Input
                     id="custom-model"
                     value={customId}
                     onChange={(e) => setCustomId(e.target.value)}
                     placeholder="Custom model ID, e.g. vendor/model-name"
                     autoComplete="off"
                     spellCheck={false}
-                    className="num h-9 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-[12.5px] placeholder:font-sans placeholder:text-subtle-foreground"
+                    className="num min-w-0 flex-1 placeholder:font-sans"
                   />
                   <Button type="submit" variant="outline" disabled={!customId.trim()}>
                     <Plus aria-hidden />
@@ -399,14 +394,16 @@ export default function ConsolePage() {
 
             <fieldset className="flex flex-col gap-2">
               <legend className="eyebrow mb-2">Thinking levels</legend>
-              <div className="flex flex-wrap gap-1.5">
+              <ToggleGroup type="multiple" variant="outline" size="sm" value={levels}
+                onValueChange={(value) => setLevels(THINKING_LEVELS.filter((l) => value.includes(l)))}
+                aria-label="Thinking levels" className="flex-wrap">
                 {THINKING_LEVELS.map((l) => (
-                  <Chip key={l} active={levels.includes(l)} onClick={() => toggleLevel(l)} className="capitalize">
+                  <ToggleGroupItem key={l} value={l} className="capitalize">
                     <ThinkingLadder level={l} />
                     {l}
-                  </Chip>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </fieldset>
 
             <fieldset className="flex flex-col gap-2">
@@ -435,18 +432,19 @@ export default function ConsolePage() {
                   {scenQ.data.scenarios.map((s) => {
                     const on = scenarioIds.includes(s.id);
                     return (
-                      <label
+                      <FieldLabel
+                        htmlFor={`scenario-${s.id}`}
                         key={s.id}
                         className={cn(
                           "flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors",
-                          on ? "border-primary bg-primary-soft/60" : "border-border hover:border-border-strong"
+                          on ? "border-primary bg-primary-soft/60" : "border-border hover:border-input"
                         )}
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
+                          id={`scenario-${s.id}`}
                           checked={on}
-                          onChange={() => toggleScenario(s.id)}
-                          className="mt-0.5 size-4 accent-[var(--primary)]"
+                          onCheckedChange={() => toggleScenario(s.id)}
+                          className="mt-0.5"
                         />
                         <span className="min-w-0">
                           <span className="block truncate text-[13px] font-medium">{s.name}</span>
@@ -454,7 +452,7 @@ export default function ConsolePage() {
                             {s.totalTurns} turns · {s.symbols.length} symbols · {s.difficulty}
                           </span>
                         </span>
-                      </label>
+                      </FieldLabel>
                     );
                   })}
                 </div>
@@ -462,11 +460,11 @@ export default function ConsolePage() {
             </fieldset>
 
             {needsKey ? (
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="or-key" className="eyebrow">
+              <Field>
+                <FieldLabel htmlFor="or-key" className="eyebrow">
                   OpenRouter API key
-                </label>
-                <input
+                </FieldLabel>
+                <Input
                   id="or-key"
                   type="password"
                   value={apiKey}
@@ -474,18 +472,18 @@ export default function ConsolePage() {
                   placeholder="sk-or-…"
                   autoComplete="off"
                   spellCheck={false}
-                  className="num h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[12.5px]"
+                  className="num"
                 />
-                <p className="text-[12px] text-muted-foreground">
+                <FieldDescription>
                   No server key is configured. This key is sent with this launch only and is never written
                   to disk or run artifacts.
-                </p>
-              </div>
+                </FieldDescription>
+              </Field>
             ) : null}
-          </div>
+          </FieldGroup></CardContent>
 
           {/* Matrix size + launch */}
-          <div className="flex flex-col gap-3 border-t border-border bg-surface-2 px-4 py-4 sm:px-5">
+          <CardFooter className="flex flex-col items-stretch gap-3">
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="eyebrow">Matrix size</p>
@@ -493,14 +491,14 @@ export default function ConsolePage() {
                   {runnerModels.length} models × {levels.length} levels × {scenarioIds.length} scenarios
                 </p>
               </div>
-              <p className="num font-display text-[30px] font-semibold leading-none tracking-tight">
+              <p className="num font-heading text-[30px] font-semibold leading-none tracking-tight">
                 {matrixSize}
                 <span className="ml-1.5 font-sans text-[13px] font-normal text-muted-foreground">episodes</span>
               </p>
             </div>
-            {launchError ? <Alert title="Launch failed">{launchError}</Alert> : null}
+            {launchError ? <BenchAlert title="Launch failed">{launchError}</BenchAlert> : null}
             <Button
-              variant="primary"
+              type="button"
               size="lg"
               onClick={launch}
               disabled={Boolean(blocker) || launching}
@@ -510,13 +508,13 @@ export default function ConsolePage() {
               {launching ? "Launching…" : `Launch ${matrixSize} episode${matrixSize === 1 ? "" : "s"}`}
             </Button>
             {blocker ? <p className="text-center text-[12px] text-subtle-foreground">{blocker}</p> : null}
-          </div>
+          </CardFooter>
         </Card>
 
         {/* -------------------------------------------------- Telemetry */}
         <div className="flex flex-col gap-4">
           <Card>
-            <CardHeader
+            <SectionHeading
               title={
                 <span className="flex items-center gap-2">
                   Live telemetry
@@ -529,22 +527,22 @@ export default function ConsolePage() {
                 </span>
               }
               description={job ? <span className="num">{job.jobId}</span> : "Launch a matrix or open a recent job."}
-              actions={job ? <Badge tone={STATUS_TONE[job.status]} className="capitalize">{job.status}</Badge> : null}
+              actions={job ? <Badge variant={STATUS_TONE[job.status]} className="capitalize">{job.status}</Badge> : null}
             />
             {!job ? (
-              <EmptyState
+              <EmptyBlock
                 title="No job attached"
                 description="Telemetry streams here while a matrix runs: the current episode, turn progress, tool calls, equity and spend."
               />
             ) : (
               <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">
                 {streamState === "error" ? (
-                  <Alert tone="frontier" title="Stream disconnected">
+                  <BenchAlert warning title="Stream disconnected">
                     The job may still be running.{" "}
                     <button type="button" className="underline" onClick={() => attach(job.jobId)}>
                       Reconnect
                     </button>
-                  </Alert>
+                  </BenchAlert>
                 ) : null}
 
                 <div>
@@ -558,7 +556,7 @@ export default function ConsolePage() {
                       ) : null}
                     </p>
                   </div>
-                  <Progress value={jobPct} className="mt-2" />
+                  <Progress value={jobPct} aria-label="Matrix progress" className="mt-2 h-2" />
                 </div>
 
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -580,7 +578,7 @@ export default function ConsolePage() {
                 </dl>
 
                 {current ? (
-                  <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5">
+                  <div className="rounded-lg border border-border bg-muted px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-2 text-[13px]">
                       <Activity aria-hidden className="size-4 text-primary" />
                       <span className="font-medium">{current.model}</span>
@@ -590,7 +588,7 @@ export default function ConsolePage() {
                     <Progress
                       value={episodeTotal ? (episodeTurn / episodeTotal) * 100 : 0}
                       className="mt-2.5"
-                      thin
+                      aria-label="Episode progress"
                     />
                   </div>
                 ) : null}
@@ -616,36 +614,36 @@ export default function ConsolePage() {
                     <p className="text-[12.5px] text-subtle-foreground">None yet.</p>
                   ) : (
                     <div className="scrollbar-thin overflow-x-auto rounded-lg border border-border">
-                      <table className="w-full min-w-[560px] text-[12.5px]">
-                        <thead>
-                          <tr className="bg-surface-2 text-left text-subtle-foreground">
-                            <th scope="col" className="px-3 py-1.5 font-medium">Model</th>
-                            <th scope="col" className="px-3 py-1.5 font-medium">Level</th>
-                            <th scope="col" className="px-3 py-1.5 font-medium">Scenario</th>
-                            <th scope="col" className="px-3 py-1.5 text-right font-medium">Score</th>
-                            <th scope="col" className="px-3 py-1.5 text-right font-medium">Cost</th>
-                            <th scope="col" className="px-3 py-1.5 text-right font-medium">Time</th>
-                            <th scope="col" className="px-3 py-1.5"><span className="sr-only">Replay</span></th>
-                          </tr>
-                        </thead>
-                        <tbody>
+                      <Table className="w-full min-w-[560px] text-[12.5px]">
+                        <TableHeader>
+                          <TableRow className="bg-muted text-left text-subtle-foreground">
+                            <TableHead scope="col" className="px-3 py-1.5 font-medium">Model</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5 font-medium">Level</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5 font-medium">Scenario</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5 text-right font-medium">Score</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5 text-right font-medium">Cost</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5 text-right font-medium">Time</TableHead>
+                            <TableHead scope="col" className="px-3 py-1.5"><span className="sr-only">Replay</span></TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {job.results.map((r) => (
-                            <tr key={r.runId} className="border-t border-border">
-                              <td className="num max-w-[180px] truncate px-3 py-1.5">{r.model}</td>
-                              <td className="px-3 py-1.5">
+                            <TableRow key={r.runId} className="border-t border-border">
+                              <TableCell className="num max-w-[180px] truncate px-3 py-1.5">{r.model}</TableCell>
+                              <TableCell className="px-3 py-1.5">
                                 <ThinkingPill level={r.thinkingLevel} />
-                              </td>
-                              <td className="px-3 py-1.5">{scenarioName(r.scenarioId)}</td>
-                              <td className="num px-3 py-1.5 text-right font-medium">
+                              </TableCell>
+                              <TableCell className="px-3 py-1.5">{scenarioName(r.scenarioId)}</TableCell>
+                              <TableCell className="num px-3 py-1.5 text-right font-medium">
                                 {r.status === "failed" ? (
                                   <span className="text-loss" title={r.error}>Failed</span>
                                 ) : (
                                   fmtScore(r.compositeScore)
                                 )}
-                              </td>
-                              <td className="num px-3 py-1.5 text-right">{fmtCost(r.costUsd)}</td>
-                              <td className="num px-3 py-1.5 text-right">{fmtSec(r.durationSec)}</td>
-                              <td className="px-3 py-1.5 text-right">
+                              </TableCell>
+                              <TableCell className="num px-3 py-1.5 text-right">{fmtCost(r.costUsd)}</TableCell>
+                              <TableCell className="num px-3 py-1.5 text-right">{fmtSec(r.durationSec)}</TableCell>
+                              <TableCell className="px-3 py-1.5 text-right">
                                 {r.status === "completed" ? (
                                   <Link
                                     href={`/replay?left=${encodeURIComponent(r.runId)}`}
@@ -655,11 +653,11 @@ export default function ConsolePage() {
                                     <ArrowUpRight aria-hidden className="size-3" />
                                   </Link>
                                 ) : null}
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   )}
                 </div>
@@ -668,7 +666,7 @@ export default function ConsolePage() {
           </Card>
 
           <Card>
-            <CardHeader
+            <SectionHeading
               title="Recent jobs"
               description={
                 runsQ.data ? (
@@ -692,7 +690,7 @@ export default function ConsolePage() {
               </p>
             ) : null}
             {recentJobs.length === 0 ? (
-              <EmptyState
+              <EmptyBlock
                 title="No jobs yet"
                 description="Jobs live in server memory, so the list starts empty after a restart. Seeded baseline runs are already indexed."
               />
@@ -713,11 +711,11 @@ export default function ConsolePage() {
                         }
                       }}
                       className={cn(
-                        "flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left hover:bg-surface-2 sm:px-5",
+                        "flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left hover:bg-muted sm:px-5",
                         job?.jobId === j.jobId && "bg-primary-soft/50"
                       )}
                     >
-                      <Badge tone={STATUS_TONE[j.status]} className="capitalize">
+                      <Badge variant={STATUS_TONE[j.status]} className="capitalize">
                         {j.status}
                       </Badge>
                       <span className="num truncate text-[12.5px]">{j.jobId}</span>
@@ -733,21 +731,6 @@ export default function ConsolePage() {
         </div>
       </div>
     </>
-  );
-}
-
-function Progress({ value, className, thin }: { value: number; className?: string; thin?: boolean }) {
-  const v = Math.max(0, Math.min(100, value));
-  return (
-    <div
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(v)}
-      className={cn("overflow-hidden rounded-full bg-surface-sunken", thin ? "h-1" : "h-2", className)}
-    >
-      <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${v}%` }} />
-    </div>
   );
 }
 
@@ -797,7 +780,7 @@ function EventLine({ e }: { e: RunnerEvent }) {
       text = e.message ?? e.type.replace("_", " ");
   }
   return (
-    <li className="flex gap-2 rounded px-1.5 py-0.5 hover:bg-surface">
+    <li className="flex gap-2 rounded px-1.5 py-0.5 hover:bg-card">
       <span className="shrink-0 text-subtle-foreground">{t}</span>
       <span className={cn("min-w-0 break-words", EVENT_TONE[e.type] ?? "text-foreground")}>{text}</span>
     </li>

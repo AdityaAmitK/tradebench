@@ -60,7 +60,7 @@ function buildCliArgs(
 ): { bin: string; args: string[]; stdinText?: string } {
   if (harness === "claude") {
     const bin = process.env.TRADEBENCH_CLAUDE_BIN || "claude";
-    const args = ["-p", "--output-format", "json", "--model", model];
+    const args = ["-p", "--output-format", "json", "--model", model, "--tools", ""];
     if (thinkingLevel !== "none") {
       args.push("--effort", thinkingLevel === "max" ? "max" : thinkingLevel);
     }
@@ -73,13 +73,18 @@ function buildCliArgs(
       thinkingLevel === "none"
         ? "low"
         : thinkingLevel === "max"
-        ? "high"
+        ? "max"
         : thinkingLevel;
     const args = [
       "exec",
       "--json",
       "--model",
       model,
+      "--skip-git-repo-check",
+      "--sandbox",
+      "read-only",
+      "-c",
+      'approval_policy="never"',
       "-c",
       `model_reasoning_effort="${effort}"`,
       prompt,
@@ -89,9 +94,17 @@ function buildCliArgs(
 
   // Gemini / Antigravity CLI
   const bin = process.env.TRADEBENCH_GEMINI_BIN || "agy";
-  const args = ["-p", prompt, "--model", model];
+  const args = [
+    "-p",
+    prompt,
+    "--output-format",
+    "json",
+    "--model",
+    model,
+    "--disable-slash-commands",
+  ];
   if (thinkingLevel !== "none") {
-    args.push("--thought-level", thinkingLevel === "max" ? "high" : thinkingLevel);
+    args.push("--effort", thinkingLevel === "max" ? "max" : thinkingLevel);
   }
   return { bin, args };
 }
@@ -112,14 +125,22 @@ function parseCliOutput(
           input_tokens?: number;
           output_tokens?: number;
           cache_read_input_tokens?: number;
+          cache_creation_input_tokens?: number;
+          output_tokens_details?: {
+            thinking_tokens?: number;
+          };
         };
       };
       const text = json.result ?? trimmed;
+      const inTok =
+        (json.usage?.input_tokens ?? 0) +
+        (json.usage?.cache_creation_input_tokens ?? 0) +
+        (json.usage?.cache_read_input_tokens ?? 0);
       return {
         text,
-        inputTokens: json.usage?.input_tokens ?? fallbackIn,
+        inputTokens: inTok || fallbackIn,
         outputTokens: json.usage?.output_tokens ?? estimateTokens(text),
-        reasoningTokens: 0,
+        reasoningTokens: json.usage?.output_tokens_details?.thinking_tokens ?? 0,
         cachedInputTokens: json.usage?.cache_read_input_tokens ?? 0,
       };
     } catch {
@@ -139,6 +160,7 @@ function parseCliOutput(
     let inTok = 0;
     let outTok = 0;
     let reasTok = 0;
+    let cachedTok = 0;
     for (const line of trimmed.split("\n")) {
       try {
         const evt = JSON.parse(line) as {
@@ -146,15 +168,25 @@ function parseCliOutput(
           item?: { text?: string; type?: string };
           usage?: {
             input_tokens?: number;
+            cached_input_tokens?: number;
             output_tokens?: number;
             reasoning_tokens?: number;
+            reasoning_output_tokens?: number;
           };
         };
-        if (evt.item?.text) lastText = evt.item.text;
+        if (evt.item?.type === "agent_message" && evt.item.text) {
+          lastText = evt.item.text;
+        } else if (evt.item?.text && !lastText) {
+          lastText = evt.item.text;
+        }
         if (evt.usage) {
           inTok = evt.usage.input_tokens ?? inTok;
+          cachedTok = evt.usage.cached_input_tokens ?? cachedTok;
           outTok = evt.usage.output_tokens ?? outTok;
-          reasTok = evt.usage.reasoning_tokens ?? reasTok;
+          reasTok =
+            evt.usage.reasoning_output_tokens ??
+            evt.usage.reasoning_tokens ??
+            reasTok;
         }
       } catch {
         // Ignore non-JSON lines
@@ -166,17 +198,37 @@ function parseCliOutput(
       inputTokens: inTok || fallbackIn,
       outputTokens: outTok || estimateTokens(text),
       reasoningTokens: reasTok,
-      cachedInputTokens: 0,
+      cachedInputTokens: cachedTok,
     };
   }
 
-  return {
-    text: trimmed,
-    inputTokens: fallbackIn,
-    outputTokens: estimateTokens(trimmed),
-    reasoningTokens: 0,
-    cachedInputTokens: 0,
-  };
+  try {
+    const json = JSON.parse(trimmed) as {
+      result?: string;
+      text?: string;
+      usage?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        reasoning_tokens?: number;
+      };
+    };
+    const text = json.result ?? json.text ?? trimmed;
+    return {
+      text,
+      inputTokens: json.usage?.input_tokens ?? fallbackIn,
+      outputTokens: json.usage?.output_tokens ?? estimateTokens(text),
+      reasoningTokens: json.usage?.reasoning_tokens ?? 0,
+      cachedInputTokens: 0,
+    };
+  } catch {
+    return {
+      text: trimmed,
+      inputTokens: fallbackIn,
+      outputTokens: estimateTokens(trimmed),
+      reasoningTokens: 0,
+      cachedInputTokens: 0,
+    };
+  }
 }
 
 function invokeLocalCli(
@@ -283,7 +335,7 @@ export class T3CliRunner implements RunnerAdapter {
     );
 
     const turns: TurnRecord[] = [];
-    const maxRounds = req.maxToolRoundsPerTurn ?? 4;
+    const maxRounds = req.maxToolRoundsPerTurn ?? 3;
     const historyLog: string[] = [];
 
     let totalInputTokens = 0;
@@ -339,6 +391,13 @@ export class T3CliRunner implements RunnerAdapter {
         const prompt = [
           systemContext,
           "",
+          "HOW TO CALL SANDBOX TOOLS (CRITICAL):",
+          "Do NOT look for native IDE/shell tools. You invoke TradeBench sandbox tools by returning them inside the `tool_calls` array of your JSON response. This harness executes every tool in `tool_calls` deterministically and returns the results to you in the next round of this turn.",
+          "Example round-1 response to inspect data:",
+          `{"reasoning": "Inspect indicators and wire news before sizing.", "tool_calls": [{"name": "get_indicators", "arguments": {"symbol": "${req.scenario.symbols[0].symbol}"}}, {"name": "get_news", "arguments": {"lookback_turns": 2}}]}`,
+          "Example round-2 response to trade and finish the turn:",
+          `{"reasoning": "Momentum and wire flow confirm entry.", "tool_calls": [{"name": "place_order", "arguments": {"symbol": "${req.scenario.symbols[0].symbol}", "side": "buy", "type": "market", "quantity": 100}}, {"name": "log_thesis", "arguments": {"symbol": "${req.scenario.symbols[0].symbol}", "conviction": "medium", "stance": "bullish", "thesis": "Trend continuation on expanding volume."}}], "summary": "Bought 100 shares and logged bullish thesis."}`,
+          "",
           "AVAILABLE SANDBOX TOOLS (JSON Schema):",
           toolSchemaSummary,
           "",
@@ -347,9 +406,9 @@ export class T3CliRunner implements RunnerAdapter {
             : "",
           roundContext,
           "",
-          `Respond ONLY with a single JSON object of shape:`,
-          `{"reasoning": "brief rationale", "tool_calls": [{"name": "tool_name", "arguments": {...}}], "summary": "optional final 2-sentence turn summary when done"}`,
-          `If you have no more tools to call for this turn, set "tool_calls": [] and provide "summary".`,
+          `Respond ONLY with a single raw JSON object (no markdown prose outside JSON):`,
+          `{"reasoning": "brief rationale", "tool_calls": [{"name": "tool_name", "arguments": {...}}], "summary": "2-sentence turn summary when finished"}`,
+          `If you include both action tool_calls (like place_order/log_thesis) AND a non-empty "summary", the harness will execute those tool_calls and end the turn immediately.`,
         ].join("\n");
 
         const cliRes = await invokeLocalCli(
@@ -401,7 +460,12 @@ export class T3CliRunner implements RunnerAdapter {
           });
         }
 
-        if (directive.summary && round === maxRounds - 1) {
+        const hasReadTool = calls.some((c) =>
+          ["get_candles", "get_indicators", "get_news", "get_portfolio"].includes(
+            c.name
+          )
+        );
+        if (directive.summary && (!hasReadTool || round === maxRounds - 1)) {
           assistantSummary = directive.summary;
           break;
         }

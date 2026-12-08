@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isPublicReadOnly } from "@/lib/runtime-mode";
 import { getJobStatus, subscribeToJob } from "@/runners/orchestrator";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,9 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ jobId: string }> }
 ) {
+  if (isPublicReadOnly()) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const { jobId } = await context.params;
   const job = getJobStatus(jobId);
   if (!job) {

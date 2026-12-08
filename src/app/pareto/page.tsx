@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import type { ThinkingLiftPoint } from "@/engine/types";
 import {
   familyColor,
+  RUNNER_LABEL,
+  thinkingRank,
   type LeaderboardResponse,
   type ScenariosResponse,
 } from "@/lib/bench";
@@ -16,18 +18,15 @@ import {
 } from "@/lib/format";
 import { useJson } from "@/lib/use-json";
 import { cn } from "@/lib/utils";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardHeader,
-  Chip,
-  EmptyState,
-  PageHeader,
-  SelectField,
-  Skeleton,
-} from "@/components/ui/primitives";
-import { FamilyDot, SignedValue, ThinkingLegend, ThinkingPill } from "@/components/bench/tokens";
+import { BenchAlert, BenchSelect, SectionHeading } from "@/components/bench/section";
+import { PageHeader } from "@/components/bench/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LiftBarsChart } from "@/components/charts/lift-bars";
+import { EmptyBlock, FamilyDot, SignedValue, ThinkingLegend, ThinkingPill } from "@/components/bench/tokens";
 import { ParetoScatter } from "@/components/charts/pareto-scatter";
 
 type Verdict = "positive" | "diminishing" | "regression";
@@ -41,6 +40,7 @@ const VERDICT: Record<Verdict, { label: string; tone: "gain" | "frontier" | "los
 export default function ParetoPage() {
   const [scenarioId, setScenarioId] = useState("");
   const [hiddenFamilies, setHiddenFamilies] = useState<Set<string>>(new Set());
+  const [liftModel, setLiftModel] = useState("");
 
   const board = useJson<LeaderboardResponse>(
     `/api/leaderboard${scenarioId ? `?scenarioId=${encodeURIComponent(scenarioId)}` : ""}`
@@ -56,7 +56,9 @@ export default function ParetoPage() {
   );
 
   const liftGroups = useMemo(() => {
-    const lifts = (data?.thinkingLift ?? []).filter((l) => !hiddenFamilies.has(l.modelFamily));
+    const lifts = (data?.thinkingLift ?? [])
+      .filter((l) => !hiddenFamilies.has(l.modelFamily))
+      .sort((a, b) => thinkingRank(a.fromLevel) - thinkingRank(b.fromLevel));
     const groups = new Map<string, (ThinkingLiftPoint & { verdict: Verdict })[]>();
     for (const l of lifts) {
       const key = `${l.model}__${l.runner}`;
@@ -74,68 +76,66 @@ export default function ParetoPage() {
     );
   }, [data, hiddenFamilies]);
 
-  const maxAbsDelta = useMemo(
-    () => Math.max(1, ...liftGroups.flat().map((l) => Math.abs(l.deltaScore))),
-    [liftGroups]
-  );
-
-  const toggleFamily = (f: string) =>
-    setHiddenFamilies((prev) => {
-      const next = new Set(prev);
-      if (next.has(f)) next.delete(f);
-      else next.add(f);
-      return next;
-    });
+  const liftModels = liftGroups.map(([l]) => ({
+    value: `${l.model}__${l.runner}`,
+    label: `${l.modelDisplayName} · ${RUNNER_LABEL[l.runner]}`,
+  }));
+  const liftIndex = Math.max(0, liftModels.findIndex((m) => m.value === liftModel));
 
   return (
     <>
       <PageHeader
-        eyebrow="Pareto & thinking lift"
-        title="Does more thinking buy more alpha?"
-        description="Each line walks one model up its effort ladder. Points on the amber staircase are not beaten on both score and spend by anything else in view."
+        eyebrow="Efficiency analysis"
+        title="Pareto & thinking lift"
+        description="Compare score, cost and runtime across thinking levels. The dashed amber line connects Pareto-optimal configurations for each metric."
       />
 
       <section aria-label="Filters" className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="eyebrow">Model families</span>
-          <div className="flex flex-wrap gap-1.5">
-            {families.length === 0 ? <Skeleton className="h-8 w-60" /> : null}
-            {families.map((f) => (
-              <Chip key={f} active={!hiddenFamilies.has(f)} onClick={() => toggleFamily(f)}>
-                <FamilyDot color={familyColor(f, families)} />
-                {f}
-              </Chip>
-            ))}
-          </div>
+          {board.loading && families.length === 0 ? <Skeleton className="h-8 w-60" /> : (
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              aria-label="Model families"
+              value={families.filter((f) => !hiddenFamilies.has(f))}
+              onValueChange={(shown) => setHiddenFamilies(new Set(families.filter((f) => !shown.includes(f))))}
+              className="flex-wrap"
+            >
+              {families.map((f) => (
+                <ToggleGroupItem key={f} value={f}>
+                  <FamilyDot color={familyColor(f, families)} />
+                  {f}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
         </div>
-        <SelectField
+        <BenchSelect
           label="Scenario"
-          value={scenarioId}
-          onChange={(e) => setScenarioId(e.target.value)}
+          value={scenarioId || "all"}
+          onChange={(id) => setScenarioId(id === "all" ? "" : id)}
           className="w-full sm:w-64"
-        >
-          <option value="">All scenarios (average)</option>
-          {(scen.data?.scenarios ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </SelectField>
+          options={[
+            { value: "all", label: "All scenarios (average)" },
+            ...(scen.data?.scenarios ?? []).map((s) => ({ value: s.id, label: s.name })),
+          ]}
+        />
         <div className="sm:ml-auto">
           <ThinkingLegend />
         </div>
       </section>
 
       {board.error ? (
-        <Alert className="mt-4" title="Couldn't load contenders">
+        <BenchAlert className="mt-4" title="Couldn't load contenders">
           {board.error}
-        </Alert>
+        </BenchAlert>
       ) : null}
 
       <div className="mt-5 grid gap-4 xl:grid-cols-2">
         {(["cost", "time"] as const).map((axis) => (
           <Card key={axis}>
-            <CardHeader
+            <SectionHeading
               title={axis === "cost" ? "Score vs cost" : "Score vs time"}
               description={
                 axis === "cost"
@@ -143,7 +143,7 @@ export default function ParetoPage() {
                   : "Composite score against average wall-clock seconds per episode."
               }
               actions={
-                <Badge tone="frontier">
+                <Badge variant="frontier">
                   <span aria-hidden className="inline-block h-0 w-3 border-t-[1.5px] border-dashed border-frontier" />
                   Frontier
                 </Badge>
@@ -153,7 +153,7 @@ export default function ParetoPage() {
               {!data ? (
                 <Skeleton className="h-[340px] w-full sm:h-[380px]" />
               ) : visible.length === 0 ? (
-                <EmptyState title="Nothing to plot" description="Turn on at least one model family." />
+                <EmptyBlock title="Nothing to plot" description="Turn on at least one model family." />
               ) : (
                 <ParetoScatter contenders={visible} axis={axis} families={families} />
               )}
@@ -162,15 +162,26 @@ export default function ParetoPage() {
         ))}
       </div>
 
+      {liftGroups.length > 0 && (
+        <Card className="mt-4">
+          <SectionHeading
+            title="Score gain by effort step"
+            description="Each bar compares two recorded thinking levels for the selected model."
+            actions={<BenchSelect label="Model" value={liftModels[liftIndex].value} onChange={setLiftModel} options={liftModels} className="w-64 max-w-full" />}
+          />
+          <CardContent><LiftBarsChart groups={[liftGroups[liftIndex]]} /></CardContent>
+        </Card>
+      )}
+
       {/* Thinking lift matrix */}
       <Card className="mt-4 overflow-hidden">
-        <CardHeader
+        <SectionHeading
           title="Thinking lift matrix"
           description="What each step up the effort ladder adds in score, and what it costs in dollars and seconds."
           actions={
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(VERDICT) as Verdict[]).map((v) => (
-                <Badge key={v} tone={VERDICT[v].tone}>
+                <Badge key={v} variant={VERDICT[v].tone}>
                   {VERDICT[v].label}
                 </Badge>
               ))}
@@ -184,15 +195,14 @@ export default function ParetoPage() {
             ))}
           </div>
         ) : liftGroups.length === 0 ? (
-          <EmptyState
+          <EmptyBlock
             title="No effort steps to compare"
             description="A model needs runs at two or more thinking levels in the current view."
           />
         ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full min-w-[960px] border-collapse text-[13px]">
-              <thead>
-                <tr className="border-b border-border bg-surface-2 text-left">
+          <Table className="w-full min-w-[960px] border-collapse text-[13px]">
+              <TableHeader>
+                <TableRow className="border-b border-border bg-muted text-left">
                   {[
                     ["Model", "left"],
                     ["Step", "left"],
@@ -203,7 +213,7 @@ export default function ParetoPage() {
                     ["Lift per sec", "right"],
                     ["Verdict", "right"],
                   ].map(([h, align]) => (
-                    <th
+                    <TableHead
                       key={h}
                       scope="col"
                       className={cn(
@@ -212,21 +222,21 @@ export default function ParetoPage() {
                       )}
                     >
                       {h}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {liftGroups.map((group) =>
                   group.map((l, i) => (
-                    <tr
+                    <TableRow
                       key={`${l.model}__${l.runner}__${l.fromLevel}`}
                       className={cn(
-                        "hover:bg-surface-2",
+                        "hover:bg-muted",
                         i === group.length - 1 ? "border-b border-border" : "border-b border-border/50"
                       )}
                     >
-                      <td className="py-2.5 pl-5 pr-3 align-top">
+                      <TableCell className="py-2.5 pl-5 pr-3 align-top">
                         {i === 0 ? (
                           <div className="flex items-center gap-2">
                             <FamilyDot color={familyColor(l.modelFamily, families)} />
@@ -236,38 +246,40 @@ export default function ParetoPage() {
                             </div>
                           </div>
                         ) : null}
-                      </td>
-                      <td className="px-3 py-2.5">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1.5">
                           <ThinkingPill level={l.fromLevel} />
                           <ArrowRight aria-hidden className="size-3.5 text-subtle-foreground" />
                           <ThinkingPill level={l.toLevel} />
                         </span>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <DeltaBar value={l.deltaScore} max={maxAbsDelta} from={l.fromScore} to={l.toScore} />
-                      </td>
-                      <td className="num px-3 py-2.5 text-right">{fmtSignedCost(l.deltaCostUsd)}</td>
-                      <td className="num px-3 py-2.5 text-right">{fmtSignedSec(l.deltaDurationSec)}</td>
-                      <td className="px-3 py-2.5 text-right">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5">
+                        <div className="flex items-center gap-3">
+                          <SignedValue value={l.deltaScore} className="w-12 font-semibold">{fmtSigned(l.deltaScore, 1)}</SignedValue>
+                          <span className="num text-xs text-muted-foreground">{fmtScore(l.fromScore)} → {fmtScore(l.toScore)}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="num px-3 py-2.5 text-right">{fmtSignedCost(l.deltaCostUsd)}</TableCell>
+                      <TableCell className="num px-3 py-2.5 text-right">{fmtSignedSec(l.deltaDurationSec)}</TableCell>
+                      <TableCell className="px-3 py-2.5 text-right">
                         <SignedValue value={l.liftPerDollar}>
                           {l.liftPerDollar == null ? "—" : `${fmtSigned(l.liftPerDollar, 1)} pts`}
                         </SignedValue>
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 text-right">
                         <SignedValue value={l.liftPerSecond}>
                           {l.liftPerSecond == null ? "—" : `${fmtSigned(l.liftPerSecond, 3)} pts`}
                         </SignedValue>
-                      </td>
-                      <td className="py-2.5 pl-3 pr-5 text-right">
-                        <Badge tone={VERDICT[l.verdict].tone}>{VERDICT[l.verdict].label}</Badge>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="py-2.5 pl-3 pr-5 text-right">
+                        <Badge variant={VERDICT[l.verdict].tone}>{VERDICT[l.verdict].label}</Badge>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+          </Table>
         )}
       </Card>
       <p className="mt-3 text-[12px] text-subtle-foreground">
@@ -275,36 +287,5 @@ export default function ParetoPage() {
         less than one point per extra dollar. Costs and times are averages per episode.
       </p>
     </>
-  );
-}
-
-function DeltaBar({
-  value,
-  max,
-  from,
-  to,
-}: {
-  value: number;
-  max: number;
-  from: number;
-  to: number;
-}) {
-  const width = Math.min(50, (Math.abs(value) / max) * 50);
-  return (
-    <div className="flex items-center gap-3">
-      <div className="relative h-2 w-28 rounded-full bg-surface-sunken" aria-hidden>
-        <span className="absolute inset-y-0 left-1/2 w-px bg-border-strong" />
-        <span
-          className={cn("absolute inset-y-0 rounded-full", value >= 0 ? "bg-gain" : "bg-loss")}
-          style={value >= 0 ? { left: "50%", width: `${width}%` } : { right: "50%", width: `${width}%` }}
-        />
-      </div>
-      <SignedValue value={value} className="w-12 font-semibold">
-        {fmtSigned(value, 1)}
-      </SignedValue>
-      <span className="num hidden text-[11.5px] text-subtle-foreground lg:inline">
-        {fmtScore(from)} → {fmtScore(to)}
-      </span>
-    </div>
   );
 }

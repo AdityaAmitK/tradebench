@@ -3,6 +3,7 @@ import { listAllScenarios, listScenarioPacks, loadScenario } from "../engine/sce
 import type { RunnerKind, ThinkingLevel } from "../engine/types";
 import { seedBaselineArtifacts } from "../runners/baseline";
 import { runSingleEpisode } from "../runners/orchestrator";
+import { buildRunId, loadRunArtifactById } from "../storage/artifacts";
 import { reindexAllRuns } from "../storage/db";
 
 function parseArgs(argv: string[]) {
@@ -24,6 +25,22 @@ function parseArgs(argv: string[]) {
     }
   }
   return { command: positional[0] || "help", args };
+}
+
+async function runPool<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>
+) {
+  let cursor = 0;
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  const workers = Array.from({ length: limit }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
 }
 
 async function main() {
@@ -60,9 +77,9 @@ async function main() {
 
   if (command === "run") {
     const scenarioArg = args.scenario || "flash-crash";
-    const model = args.model;
-    if (!model) {
-      console.error("Missing required --model flag.");
+    const modelsArg = args.models || args.model;
+    if (!modelsArg) {
+      console.error("Missing required --model or --models flag.");
       process.exit(1);
     }
     const runner = (args.runner || "openrouter") as RunnerKind;
@@ -70,17 +87,51 @@ async function main() {
     const thinkingLevels = (args.thinking || "medium")
       .split(",")
       .map((s) => s.trim()) as ThinkingLevel[];
+    const models = modelsArg
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const concurrency = Number(args.concurrency || "1") || 1;
+    const resume = args.resume === "true";
 
     const scenarios =
       scenarioArg === "all"
         ? listAllScenarios()
         : scenarioArg.split(",").map((id) => loadScenario(id.trim()));
 
+    const tasks: Array<{
+      scenario: ReturnType<typeof loadScenario>;
+      model: string;
+      thinkingLevel: ThinkingLevel;
+    }> = [];
+
     for (const scenario of scenarios) {
-      for (const thinkingLevel of thinkingLevels) {
-        console.log(
-          `\n▶ Running ${scenario.id} | ${model} [${thinkingLevel}] via ${runner}...`
-        );
+      for (const model of models) {
+        for (const thinkingLevel of thinkingLevels) {
+          if (resume) {
+            const runId = buildRunId(scenario.id, model, thinkingLevel);
+            const existing = loadRunArtifactById(runId);
+            if (existing && existing.status === "completed" && existing.runner !== "baseline") {
+              console.log(`↷ Skipping already completed ${runId}`);
+              continue;
+            }
+          }
+          tasks.push({ scenario, model, thinkingLevel });
+        }
+      }
+    }
+
+    console.log(
+      `Starting ${tasks.length} episode(s) via ${runner} (concurrency=${concurrency})...`
+    );
+
+    let done = 0;
+    let failed = 0;
+
+    await runPool(tasks, concurrency, async ({ scenario, model, thinkingLevel }) => {
+      const tag = `${scenario.id} | ${model} [${thinkingLevel}]`;
+      console.log(`▶ [${done + failed + 1}/${tasks.length}] ${tag}`);
+      try {
         const artifact = await runSingleEpisode(
           {
             scenario,
@@ -90,18 +141,26 @@ async function main() {
             cliHarness,
           },
           (evt) => {
-            if (evt.type === "turn_completed") {
+            if (evt.type === "turn_completed" && concurrency === 1) {
               console.log(
                 `  Turn ${evt.turn}/${evt.totalTurns} | Equity $${evt.equity?.toFixed(2)} (${evt.returnPct?.toFixed(2)}%) | Cost $${evt.costUsd?.toFixed(4)} | ${evt.latencyMs}ms`
               );
             }
           }
         );
+        done += 1;
         console.log(
-          `✓ Done: Composite ${artifact.scores.composite.toFixed(1)} | Return ${artifact.scores.tradingAlpha.totalReturnPct.toFixed(2)}% | MaxDD ${artifact.scores.riskControl.maxDrawdownPct.toFixed(2)}% | Cost $${artifact.totals.costUsd.toFixed(4)} | Artifact: ${artifact.artifactPath}`
+          `✓ (${done}/${tasks.length}) ${tag} -> Composite ${artifact.scores.composite.toFixed(1)} | Return ${artifact.scores.tradingAlpha.totalReturnPct.toFixed(2)}% | MaxDD ${artifact.scores.riskControl.maxDrawdownPct.toFixed(2)}% | Cost $${artifact.totals.costUsd.toFixed(4)} | ${(artifact.totals.wallClockMs / 1000).toFixed(1)}s`
         );
+      } catch (err) {
+        failed += 1;
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error(`✗ (${failed} failed) ${tag}: ${msg}`);
       }
-    }
+    });
+
+    console.log(`\nFinished: ${done} completed, ${failed} failed.`);
+    if (failed > 0 && done === 0) process.exit(1);
     return;
   }
 
@@ -111,7 +170,7 @@ Usage:
   npm run bench -- list
   npm run bench -- reindex
   npm run bench -- seed-baselines
-  npm run bench -- run --scenario <id|all> --model <modelId> [--thinking low,medium,high] [--runner openrouter|t3-cli] [--harness claude|codex|gemini]
+  npm run bench -- run --scenario <id|all> --models <m1,m2> [--thinking low,medium,high,max] [--runner openrouter|t3-cli] [--harness claude|codex|gemini] [--concurrency 3] [--resume]
 `);
 }
 

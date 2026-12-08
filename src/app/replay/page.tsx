@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Pause, Play, Newspaper } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Newspaper, ArrowUpRight } from "lucide-react";
 import type { RunArtifact, Scenario } from "@/engine/types";
 import {
   REGIME_LABEL,
@@ -13,20 +13,16 @@ import {
 } from "@/lib/bench";
 import { fmtScore } from "@/lib/format";
 import { useJson } from "@/lib/use-json";
-import { cn } from "@/lib/utils";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  SelectField,
-  Skeleton,
-} from "@/components/ui/primitives";
-import { CandlestickChart, type TradeMarker } from "@/components/charts/candlestick-chart";
-import { EquityChart, type EquityRow } from "@/components/charts/equity-chart";
+import Link from "next/link";
+import { EmptyBlock } from "@/components/bench/tokens";
+import { PageHeader } from "@/components/bench/page-header";
+import { BenchAlert, BenchSelect, SectionHeading } from "@/components/bench/section";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Slider } from "@/components/ui/slider";
+import { ReplayCharts, type EquityRow, type TradeMarker } from "@/components/charts/replay-charts";
 import { TurnInspector } from "@/components/replay/turn-inspector";
 
 interface RunDetail {
@@ -121,7 +117,7 @@ function Replay() {
       left = l;
       right = right ?? r;
     }
-    if (left && (!right || right.scenarioId !== left.scenarioId)) {
+    if (left && (!right || right.runId === left.runId || right.scenarioId !== left.scenarioId)) {
       right = counterpart(left, runs.filter((r) => r.scenarioId === left!.scenarioId));
     }
     return left ? { left, right, scenarioId: left.scenarioId } : null;
@@ -149,7 +145,7 @@ function Replay() {
     leftQ.data && pair?.left && leftQ.data.artifact.runId === pair.left.runId ? leftQ.data.artifact : null;
   const rightArt =
     rightQ.data && pair?.right && rightQ.data.artifact.runId === pair.right.runId ? rightQ.data.artifact : null;
-  const scenario = leftQ.data?.scenario ?? rightQ.data?.scenario ?? null;
+  const scenario = (leftArt ? leftQ.data?.scenario : null) ?? (rightArt ? rightQ.data?.scenario : null);
   const scenarioReady = scenario?.id === pair?.scenarioId ? scenario : null;
 
   /* symbol */
@@ -163,14 +159,16 @@ function Replay() {
   const turn = Math.min(Math.max(1, turnPick), Math.max(1, turnCount));
   const [playing, setPlaying] = useState(false);
 
-  const refTurns = leftArt?.turns ?? rightArt?.turns ?? [];
+  const refTurns = (leftArt?.turns.length ?? 0) >= (rightArt?.turns.length ?? 0) ? leftArt?.turns : rightArt?.turns;
   const leftTurn = leftArt?.turns.find((t) => t.turn === turn) ?? null;
   const rightTurn = rightArt?.turns.find((t) => t.turn === turn) ?? null;
   const currentStep = (leftTurn ?? rightTurn)?.step ?? 0;
-  const firstTurnStep = refTurns[0]?.step ?? 0;
 
-  const stepToTurn = useMemo(() => new Map(refTurns.map((t) => [t.step, t.turn])), [refTurns]);
-  const selectableSteps = useMemo(() => new Set(stepToTurn.keys()), [stepToTurn]);
+  const stepToTurn = useMemo(() => new Map((refTurns ?? []).map((t) => [t.step, t.turn])), [refTurns]);
+  const selectTurn = (value: number) => {
+    setPlaying(false);
+    setTurnPick(Math.min(turnCount, Math.max(1, value)));
+  };
 
   useEffect(() => {
     if (!playing) return;
@@ -186,7 +184,7 @@ function Replay() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+      if (e.defaultPrevented || el?.closest("input, select, textarea, button, a, [role=slider], [role=listbox], [contenteditable=true]")) return;
       if (e.key === "ArrowRight") setTurnPick((t) => Math.min(turnCount, Math.max(1, t) + 1));
       if (e.key === "ArrowLeft") setTurnPick((t) => Math.max(1, Math.min(turnCount, t) - 1));
     };
@@ -205,10 +203,10 @@ function Replay() {
   const equity = useMemo<EquityRow[]>(() => {
     const rows = new Map<number, EquityRow>();
     for (const p of leftArt?.equityCurve ?? []) {
-      rows.set(p.turn, { turn: p.turn, label: p.label, left: p.returnPct, bench: p.benchmarkReturnPct });
+      rows.set(p.turn, { turn: p.turn, step: p.step, left: p.returnPct, bench: p.benchmarkReturnPct });
     }
     for (const p of rightArt?.equityCurve ?? []) {
-      const r = rows.get(p.turn) ?? { turn: p.turn, label: p.label, bench: p.benchmarkReturnPct };
+      const r = rows.get(p.turn) ?? { turn: p.turn, step: p.step, bench: p.benchmarkReturnPct };
       r.right = p.returnPct;
       rows.set(p.turn, r);
     }
@@ -238,6 +236,8 @@ function Replay() {
     let r = match(pair?.right);
     if (!l || !r) [l, r] = defaultPair(pool);
     setSymbolPick("");
+    setPlaying(false);
+    setTurnPick(1);
     setPair(l?.runId, r?.runId);
   };
 
@@ -247,7 +247,7 @@ function Replay() {
     return (
       <>
         <PageHeader eyebrow="Episode replay" title="Replay unavailable" />
-        <Alert title="Couldn't load runs">{runsQ.error}</Alert>
+        <BenchAlert title="Couldn't load runs">{runsQ.error}</BenchAlert>
       </>
     );
   }
@@ -257,9 +257,10 @@ function Replay() {
       <>
         <PageHeader eyebrow="Episode replay" title="No runs to replay yet" />
         <Card>
-          <EmptyState
+          <EmptyBlock
             title="Nothing indexed"
-            description="Launch a matrix from the Run console, or reindex existing artifacts in runs/."
+            description="Completed episodes are available from the leaderboard."
+            action={<Button asChild variant="outline"><Link href="/">Back to leaderboard <ArrowUpRight data-icon="inline-end" /></Link></Button>}
           />
         </Card>
       </>
@@ -275,13 +276,13 @@ function Replay() {
         actions={
           scenarioMeta ? (
             <div className="flex flex-wrap gap-1.5">
-              <Badge tone="outline" className="capitalize">
+              <Badge variant="outline" className="capitalize">
                 {scenarioMeta.difficulty}
               </Badge>
-              <Badge>
+              <Badge variant="muted">
                 <span className="num">{scenarioMeta.totalTurns}</span> turns
               </Badge>
-              <Badge>
+              <Badge variant="muted">
                 <span className="num">{scenarioMeta.symbols.length}</span> symbols
               </Badge>
             </div>
@@ -289,218 +290,108 @@ function Replay() {
         }
       />
 
-      {/* Selectors */}
       <section aria-label="Replay selection" className="grid grid-cols-2 gap-3 lg:grid-cols-[1.1fr_0.6fr_1.4fr_1.4fr]">
-        <SelectField label="Scenario" value={pair.scenarioId} onChange={(e) => onScenarioChange(e.target.value)}>
-          {(scenQ.data?.scenarios ?? []).map((s) => (
-            <option key={s.id} value={s.id} disabled={!runs.some((r) => r.scenarioId === s.id)}>
-              {s.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Symbol"
-          value={symbolSpec?.symbol ?? ""}
-          onChange={(e) => setSymbolPick(e.target.value)}
-          disabled={symbols.length === 0}
-        >
-          {symbols.map((s) => (
-            <option key={s.symbol} value={s.symbol}>
-              {s.symbol}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Left contender"
-          value={pair.left.runId}
-          onChange={(e) => setPair(e.target.value, pair.right?.runId)}
-        >
-          {scenarioRuns.map((r) => (
-            <option key={r.runId} value={r.runId}>
-              {label(r)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Right contender"
-          value={pair.right?.runId ?? ""}
-          onChange={(e) => setPair(pair.left.runId, e.target.value)}
-        >
-          {scenarioRuns.map((r) => (
-            <option key={r.runId} value={r.runId}>
-              {label(r)}
-            </option>
-          ))}
-        </SelectField>
+        <BenchSelect label="Scenario" value={pair.scenarioId} onChange={onScenarioChange}
+          options={(scenQ.data?.scenarios ?? []).map((s) => ({
+            value: s.id, label: s.name, disabled: !runs.some((r) => r.scenarioId === s.id),
+          }))}
+        />
+        <BenchSelect label="Symbol" value={symbolSpec?.symbol ?? ""} onChange={setSymbolPick}
+          options={symbols.map((s) => ({ value: s.symbol, label: s.symbol }))} disabled={!symbols.length}
+        />
+        <BenchSelect label="Left contender" value={pair.left.runId} onChange={(id) => setPair(id, pair.right?.runId)}
+          options={scenarioRuns.map((r) => ({ value: r.runId, label: label(r), disabled: r.runId === pair.right?.runId }))}
+        />
+        <BenchSelect label="Right contender" value={pair.right?.runId ?? ""} onChange={(id) => setPair(pair.left.runId, id)}
+          options={scenarioRuns.map((r) => ({ value: r.runId, label: label(r), disabled: r.runId === pair.left.runId }))}
+        />
       </section>
 
-      {/* Scrubber */}
-      <div className="sticky top-14 z-30 -mx-4 mt-4 border-y border-border bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Previous turn"
-              onClick={() => {
-                setPlaying(false);
-                setTurnPick(Math.max(1, turn - 1));
-              }}
-              disabled={turn <= 1}
-            >
-              <ChevronLeft aria-hidden />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="primary"
-              aria-label={playing ? "Pause" : "Play"}
-              onClick={() => {
-                if (!playing && turn >= turnCount) setTurnPick(1);
-                setPlaying((p) => !p);
-              }}
-              disabled={turnCount === 0}
-            >
-              {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Next turn"
-              onClick={() => {
-                setPlaying(false);
-                setTurnPick(Math.min(turnCount, turn + 1));
-              }}
-              disabled={turn >= turnCount}
-            >
-              <ChevronRight aria-hidden />
-            </Button>
-          </div>
-          <p className="num shrink-0 text-[13px]" aria-live="polite">
-            <span className="font-semibold">Turn {turn}</span>
-            <span className="text-subtle-foreground">/{turnCount || "—"}</span>
+      <div className="sticky top-14 z-30 mt-4 flex flex-col gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex shrink-0 items-center gap-1">
+          <Button size="icon" variant="outline" className="size-11 sm:size-8" aria-label="Previous turn"
+            onClick={() => selectTurn(turn - 1)} disabled={turn <= 1}>
+            <ChevronLeft aria-hidden />
+          </Button>
+          <Button size="icon" className="size-11 sm:size-8" aria-label={playing ? "Pause replay" : "Play replay"}
+            onClick={() => {
+              if (!playing && turn >= turnCount) setTurnPick(1);
+              setPlaying((p) => !p);
+            }}
+            disabled={turnCount === 0}>
+            {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+          </Button>
+          <Button size="icon" variant="outline" className="size-11 sm:size-8" aria-label="Next turn"
+            onClick={() => selectTurn(turn + 1)} disabled={turn >= turnCount}>
+            <ChevronRight aria-hidden />
+          </Button>
+          <p className="num ml-2 shrink-0 text-sm">
+            <span className="font-semibold">Turn {turnCount ? turn : "—"}</span>
+            <span className="text-muted-foreground"> / {turnCount || "—"}</span>
           </p>
-          <div
-            role="tablist"
-            aria-label="Turns"
-            className="scrollbar-thin flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5"
-          >
-            {Array.from({ length: turnCount }, (_, i) => i + 1).map((t) => {
-              const active = t === turn;
-              const past = t < turn;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-label={`Turn ${t}`}
-                  onClick={() => {
-                    setPlaying(false);
-                    setTurnPick(t);
-                  }}
-                  className={cn(
-                    "num relative flex h-8 min-w-9 shrink-0 flex-col items-center justify-center rounded-md border text-[12px] transition-colors",
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : past
-                        ? "border-border bg-surface text-foreground hover:border-border-strong"
-                        : "border-dashed border-border-strong bg-transparent text-subtle-foreground hover:text-foreground"
-                  )}
-                >
-                  {t}
-                  <span className="absolute bottom-[3px] flex gap-0.5" aria-hidden>
-                    {tradedTurns.l.has(t) ? (
-                      <span className="size-1 rounded-full" style={{ background: active ? "currentColor" : "var(--left)" }} />
-                    ) : null}
-                    {tradedTurns.r.has(t) ? (
-                      <span className="size-1 rounded-full" style={{ background: active ? "currentColor" : "var(--right)" }} />
-                    ) : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="hidden shrink-0 text-[11.5px] text-subtle-foreground xl:block">← → to scrub</p>
+        </div>
+        <div className="relative flex min-w-0 flex-1 flex-col gap-1 px-2 sm:pt-1">
+          <Slider
+            aria-label="Episode turn"
+            aria-valuetext={`Turn ${turn} of ${turnCount}`}
+            min={1}
+            max={Math.max(2, turnCount)}
+            value={[turn]}
+            disabled={turnCount <= 1}
+            onValueChange={([value]) => selectTurn(value)}
+            className="min-h-6"
+          />
+          {turnCount > 1 && (
+            <div className="relative mx-1 h-1" aria-hidden>
+              {Array.from(new Set([...tradedTurns.l, ...tradedTurns.r])).map((t) => (
+                <span key={t} className="absolute flex -translate-x-1/2 gap-0.5"
+                  style={{ left: `${100 * (t - 1) / (turnCount - 1)}%` }}>
+                  {tradedTurns.l.has(t) && <span className="size-1 rounded-full bg-[var(--left)]" />}
+                  {tradedTurns.r.has(t) && <span className="size-1 rounded-full bg-[var(--right)]" />}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Charts */}
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
-        <Card>
-          <CardHeader
-            title={
-              symbolSpec ? (
-                <span className="flex items-baseline gap-2">
-                  {symbolSpec.symbol}
-                  <span className="text-[12.5px] font-normal text-muted-foreground">{symbolSpec.sector}</span>
-                </span>
-              ) : (
-                "Price"
-              )
-            }
-            description="Bars after the selected turn are dimmed; click a decision bar to jump to it."
-            actions={<MarkerLegend leftName={pair.left.modelDisplayName} rightName={pair.right?.modelDisplayName} leftLevel={pair.left.thinkingLevel} rightLevel={pair.right?.thinkingLevel} />}
+      <div className="mt-4 grid min-w-0 gap-4">
+        {symbolSpec ? (
+          <ReplayCharts
+            title={<span className="flex items-baseline gap-2">{symbolSpec.symbol}<span className="text-xs font-normal text-muted-foreground">{symbolSpec.sector}</span></span>}
+            candles={symbolSpec.candles}
+            currentStep={currentStep}
+            equity={equity}
+            markers={markers}
+            names={{
+              left: `${pair.left.modelDisplayName} · ${pair.left.thinkingLevel}`,
+              right: pair.right ? `${pair.right.modelDisplayName} · ${pair.right.thinkingLevel}` : undefined,
+            }}
+            onSelectStep={(step) => {
+              const nextTurn = stepToTurn.get(step);
+              if (nextTurn !== undefined) selectTurn(nextTurn);
+            }}
           />
-          <div className="px-2 pb-2 pt-2 sm:px-3">
-            {symbolSpec ? (
-              <CandlestickChart
-                candles={symbolSpec.candles}
-                currentStep={currentStep}
-                firstTurnStep={firstTurnStep}
-                markers={markers}
-                selectableSteps={selectableSteps}
-                onSelectStep={(st) => {
-                  const t = stepToTurn.get(st);
-                  if (t) {
-                    setPlaying(false);
-                    setTurnPick(t);
-                  }
-                }}
-              />
-            ) : (
-              <Skeleton className="h-[340px] w-full" />
-            )}
-          </div>
-          {news.length > 0 ? (
-            <div className="border-t border-border px-4 py-3 sm:px-5">
-              <p className="eyebrow mb-1.5 flex items-center gap-1.5">
-                <Newspaper aria-hidden className="size-3.5" />
-                Wire at this turn
-              </p>
-              <ul className="flex flex-col gap-1.5">
+        ) : leftQ.error || rightQ.error ? (
+          <BenchAlert title="Couldn’t load the market series">{leftQ.error ?? rightQ.error}</BenchAlert>
+        ) : (
+          <Skeleton className="h-[360px] w-full" />
+        )}
+
+        <Card>
+          <SectionHeading title={<span className="flex items-center gap-2"><Newspaper className="size-4 text-muted-foreground" aria-hidden /> Market wire</span>} />
+          <div className="px-4 pb-1">
+            {news.length ? (
+              <ul className="grid gap-4 md:grid-cols-2">
                 {news.map((n) => (
-                  <li key={n.id} className="text-[13px]">
-                    <span className="font-medium">{n.headline}</span>
-                    <span className="ml-2 text-[12px] text-subtle-foreground">
-                      {n.source} · {n.symbols.join(", ")}
-                    </span>
+                  <li key={n.id} className="flex flex-col gap-1">
+                    <p className="eyebrow">{n.source} · {n.symbols.join(", ")}</p>
+                    <p className="font-medium">{n.headline}</p>
+                    <p className="text-sm text-muted-foreground">{n.body}</p>
                   </li>
                 ))}
               </ul>
-            </div>
-          ) : null}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Equity curves"
-            description="Return since start for each contender against the equal-weight buy-and-hold benchmark."
-          />
-          <div className="px-2 pb-2 pt-3 sm:px-3">
-            {leftArt || rightArt ? (
-              <EquityChart
-                data={equity}
-                currentTurn={turn}
-                leftName={`${pair.left.modelDisplayName} · ${pair.left.thinkingLevel}`}
-                rightName={pair.right ? `${pair.right.modelDisplayName} · ${pair.right.thinkingLevel}` : "Right"}
-                onSelectTurn={(t) => {
-                  setPlaying(false);
-                  setTurnPick(t);
-                }}
-              />
-            ) : (
-              <Skeleton className="h-[220px] w-full" />
-            )}
+            ) : <p className="text-sm text-muted-foreground">No news at this turn.</p>}
           </div>
         </Card>
       </div>
@@ -518,47 +409,11 @@ function Replay() {
           side="right"
           artifact={rightArt}
           turn={rightTurn}
-          loading={rightQ.loading || !pair.right}
+          loading={rightQ.loading}
           error={rightQ.error}
         />
       </div>
     </>
-  );
-}
-
-function MarkerLegend({
-  leftName,
-  rightName,
-  leftLevel,
-  rightLevel,
-}: {
-  leftName: string;
-  rightName?: string;
-  leftLevel: string;
-  rightLevel?: string;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-      <span className="inline-flex items-center gap-1.5">
-        <Tri color="var(--left)" />
-        {leftName} <span className="text-subtle-foreground">{leftLevel}</span>
-      </span>
-      {rightName ? (
-        <span className="inline-flex items-center gap-1.5">
-          <Tri color="var(--right)" />
-          {rightName} <span className="text-subtle-foreground">{rightLevel}</span>
-        </span>
-      ) : null}
-      <span className="text-subtle-foreground">▲ buy · ▼ sell</span>
-    </div>
-  );
-}
-
-function Tri({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-      <polygon points="5,1 9,9 1,9" fill={color} />
-    </svg>
   );
 }
 

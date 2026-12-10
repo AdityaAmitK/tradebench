@@ -24,7 +24,7 @@ export function useJson<T>(url: string | null): JsonState<T> {
     const ctrl = new AbortController();
     setLoading(true);
     setError(null);
-    fetch(url, { signal: ctrl.signal, cache: "no-store" })
+    fetch(url, { signal: ctrl.signal, ...(url.includes("/jobs/") ? { cache: "no-store" as const } : {}) })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (!res.ok) {

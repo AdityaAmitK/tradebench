@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     if (id) {
       const scenario = loadScenario(id);
-      return NextResponse.json({ scenario });
+      return NextResponse.json({ scenario }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=600" } });
     }
 
     const packs = listScenarioPacks();
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       newsCount: s.news.length,
     }));
 
-    return NextResponse.json({ packs, scenarios });
+    return NextResponse.json({ packs, scenarios }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=600" } });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       runner,
     });
 
-    return NextResponse.json(data);
+    return NextResponse.json(data, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=300" } });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 500 });
